@@ -87,7 +87,10 @@ function permutations(a) {
 // Enumerate every Mash, every Turn Order in `orders` and every roll. `policies` maps a seat (or
 // "default") to a policy. Returns per-seat daily figures. `cut` is not a rule: it prices an option
 // from brew-or-blow-review.md, where a boss whose pick pours only rivals' Stills takes `cut` barrels himself.
-function morning(pos, policies = {}, { orders, supply = 30, cut = 0 } = {}) {
+// `pool` is not a rule either: the drafted pool variant (reviews/pool-draft-2026-11-30.md). One shared pool of
+// players + 1 Red dice is rolled; in Turn Order each boss drafts one face (Docks or none) and brews, blows or
+// passes it as today. A pass takes no die unless `passTakes`, when a boss may draft a face just to deny it.
+function morning(pos, policies = {}, { orders, supply = 30, cut = 0, pool = false, passTakes = false } = {}) {
   const seats = [...new Set(Object.values(pos).map((p) => p.owner))];
   const S = seats.length, ix = Object.fromEntries(seats.map((s, i) => [s, i]));
   orders = (orders || permutations(seats)).map((o) => o.map((s) => ix[s]));
@@ -144,9 +147,10 @@ function morning(pos, policies = {}, { orders, supply = 30, cut = 0 } = {}) {
     if (own + other === 0 || own + other > st.supply) return null;
     return [own === 0 ? Math.min(cut, st.supply - other) : own, other, own === 0 && cut > 0];
   }
-  function rec(order, i, mash, st) {
+  function rec(order, i, mash, st, pl) {
     if (i === order.length) return leaf(st);
     const seat = order[i], k = docks[seat], q = pol[seat];
+    if (pl) return recPool(order, i, mash, st, pl);
     if (k === 0) return rec(order, i + 1, mash, st);
     // Every action this seat could take this morning, valued once; then each roll picks its best.
     const passR = () => rec(order, i + 1, mash, st);
@@ -196,10 +200,63 @@ function morning(pos, policies = {}, { orders, supply = 30, cut = 0 } = {}) {
     return out;
   }
 
+  // The pool draft: the faces left in the pool are known, so the seat's choice is deterministic.
+  function recPool(order, i, mash, st, pl) {
+    const seat = order[i], q = pol[seat];
+    const take = (f) => { const nx = pl.slice(); nx[f] -= 1; return nx; };
+    const passR = () => rec(order, i + 1, mash, st, pl);
+    const acts = [];
+    for (let f = 0; f < 6; f++) {
+      if (!pl[f]) continue;
+      const n = mash + f + 1, rest = take(f);
+      const pour = pourOf(st, seat, n);
+      if (pour && (pour[0] > 0 || q.generous)) {
+        const nx = apply(st, seat, "brew", n);
+        if (pour[2]) { nx.acc[seat] += pour[0]; nx.acc[S + seat] += pour[0]; nx.supply -= pour[0]; }
+        const result = () => rec(order, i + 1, mash, nx, rest);
+        acts.push({ own: pour[0], other: pour[1], result, u: q.ahead ? utility(result(), seat, q) : pour[0] - q.rival * pour[1] });
+      }
+      if (q.blow !== Infinity) {
+        let mineDead = 0, theirDead = 0, hit = false;
+        for (let j = 0; j < ids.length; j++) {
+          if (N[j] !== n || (st.blown & (1 << j))) continue;
+          hit = true;
+          if (OWN[j] === seat) mineDead += DEAD[j]; else theirDead += DEAD[j];
+        }
+        if (hit) {
+          const nx = apply(st, seat, "blow", n);
+          const result = () => rec(order, i + 1, mash, nx, rest);
+          const denied = pourOf(st, seat, n) || [0, 0];
+          const now = q.man * (q.rivalMan * theirDead - mineDead) + q.rival * denied[1] - q.blow;
+          acts.push({ own: 0, other: 0, result, u: q.ahead ? utility(result(), seat, q) : now });
+        }
+      }
+      if (passTakes && q.ahead) {
+        const result = () => rec(order, i + 1, mash, st, rest);
+        acts.push({ own: 0, other: 0, result, u: utility(result(), seat, q) });
+      }
+    }
+    const passU = q.ahead ? utility(passR(), seat, q) : 0;
+    let best = null;
+    for (const a of acts) if (!best || a.u > best.u + 1e-12 || (Math.abs(a.u - best.u) <= 1e-12 && (a.own > best.own || (a.own === best.own && a.other < best.other)))) best = a;
+    if (!best || best.u < passU - 1e-12 || (Math.abs(best.u - passU) <= 1e-12 && best.own === 0 && !q.generous)) return passR();
+    return best.result();
+  }
+  // Every pool of S + 1 dice, as face counts, with its chance.
+  const POOLS = [];
+  if (pool) {
+    const fact = (n) => (n <= 1 ? 1 : n * fact(n - 1));
+    (function gen(f, left, c) {
+      if (f === 5) { c[5] = left; let w = fact(S + 1); for (const x of c) w /= fact(x); POOLS.push([c.slice(), w / 6 ** (S + 1)]); return; }
+      for (let x = 0; x <= left; x++) { c[f] = x; gen(f + 1, left - x, c); }
+    })(0, S + 1, [0, 0, 0, 0, 0, 0]);
+  }
+
   const sum = zero();
   const byPos = seats.map(() => seats.map(() => 0));
   for (const order of orders) for (let mash = 1; mash <= 6; mash++) {
-    const r = rec(order, 0, mash, { poured: 0, blown: 0, supply, acc: new Float64Array(4 * S) });
+    const st0 = { poured: 0, blown: 0, supply, acc: new Float64Array(4 * S) };
+    const r = pool ? (() => { const a = zero(); for (const [c, w] of POOLS) axpy(a, rec(order, 0, mash, st0, c), w); return a; })() : rec(order, 0, mash, st0);
     axpy(sum, r, 1 / 6 / orders.length);
     order.forEach((s, j) => { byPos[s][j] += r[s] / 6 / (orders.length / S); });
   }
