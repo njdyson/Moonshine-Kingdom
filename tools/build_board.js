@@ -75,8 +75,8 @@ const BOROUGHS = {
   SI: { n: 5, name: 'Staten Island', fill: ['#374e4b', '#233432'] }, // verdigris (a warm grey until 2026-10-07, too near New Jersey's)
 };
 // ---------------------------------------------------------------- style switches
-// The board's look is LOOK, below: jewel-box since 2026-12-24 (Nick's pick; board-handoff.md,
-// Style switches). Proof another from STYLES, or change one switch of any of them, with
+// The board's look is LOOK, below: speakeasy since 2026-12-24 (Nick's pick; board-handoff.md,
+// The speakeasy look). Proof another from STYLES, or change one switch of any of them, with
 //   node tools/build_board.js --style=black-tie --out=/tmp/proof
 //   node tools/build_board.js --style=jewel-box,water=depth --out=/tmp/proof
 // A --style build writes its screen SVG and JPEG to --out alone and leaves the committed board
@@ -97,8 +97,9 @@ const STYLES = {
   'plain': {},
   'black-tie': { palette: 'velvet', foil: 1, water: 'echo', quiet: 1, society: 1 },
   'jewel-box': { palette: 'jewel', foil: 1, water: 'waves', quiet: 1, society: 1, nameplates: 1, tramlines: 1, title: 130 },
+  'speakeasy': { palette: 'tobacco', brass: 1, foil: 1, water: 'waves', quiet: 1, society: 1, nameplates: 1, tramlines: 1, title: 130 },
 };
-const LOOK = 'jewel-box';
+const LOOK = 'speakeasy';
 const STYLE_ARG = arg('style') || process.env.BOARD_STYLE || '';
 const STYLE = { ...STYLE_OFF };
 for (const t of (STYLE_ARG || LOOK).split(',').filter(Boolean)) {
@@ -108,15 +109,16 @@ for (const t of (STYLE_ARG || LOOK).split(',').filter(Boolean)) {
   Object.assign(STYLE, v === undefined ? STYLES[k] : { [k]: /^\d*$/.test(v) ? +v : v });
 }
 // Colour comes from saturation more than lightness, so the mobs' amber, red, blue and green, and
-// the two barrel cubes, keep their contrast on it. Rum's brown on Brooklyn is the tight one. The
-// jewel land is one even colour a Borough, dark and gritty on a screen (Nick, 2026-12-24, who found
-// a brighter one too bright); PRINT_LIFT, below, is what keeps it from printing too dark.
+// the two barrel cubes, keep their contrast on it. Each palette is one even colour a Borough. The
+// board wears tobacco: oxblood, bottle green, aubergine, whiskey and slate on near-black water
+// (Nick, 2026-12-24: the jewel colours were too bright, and the board should feel like an underground
+// mobster's). PRINT_LIFT, below, is what keeps it from printing too dark.
 // Each palette: the Boroughs' [middle, edge], the water's [middle, edge], New Jersey.
 const PALETTES = {
   velvet: { MN: ['#5e2530', '#2e1016'], BX: ['#20483a', '#0d241b'], QN: ['#422d58', '#1f132f'], BK: ['#573d1e', '#2b1c0c'], SI: ['#23494c', '#0c2427'], sea: ['#090e14', '#090e14'], offboard: '#1b1714' },
   jewel: { MN: ['#631a27', '#46121b'], BX: ['#0f4434', '#0a3024'], QN: ['#402461', '#2c1944'], BK: ['#57390f', '#3d280a'], SI: ['#114751', '#0c3239'], sea: ['#0a1a2c', '#0a1a2c'], offboard: '#1d1712' },
   smoke: { MN: ['#4b1720', '#2f0e14'], BX: ['#12362b', '#0a221b'], QN: ['#30203f', '#1d1327'], BK: ['#43301a', '#2a1e10'], SI: ['#17373e', '#0e2328'], sea: ['#07111b', '#07111b'], offboard: '#15110e' },
-  tobacco: { MN: ['#45171a', '#240b0d'], BX: ['#1f3425', '#101c14'], QN: ['#35223a', '#1b111e'], BK: ['#47341b', '#251a0d'], SI: ['#213237', '#11191c'], sea: ['#0a0d11', '#0a0d11'], offboard: '#15110d' },
+  tobacco: { MN: ['#551a1e', '#22090b'], BX: ['#234130', '#0e1a12'], QN: ['#41294a', '#190f1d'], BK: ['#573f20', '#23190c'], SI: ['#273f48', '#0f171a'], sea: ['#070a0e', '#070a0e'], offboard: '#120e0b' },
   midnight: { MN: ['#350f14', '#1e080b'], BX: ['#0d261d', '#071610'], QN: ['#22172e', '#130d1a'], BK: ['#30210f', '#1b1308'], SI: ['#10272c', '#09171a'], sea: ['#05090e', '#05090e'], offboard: '#100d0a' },
 };
 if (STYLE.palette) {
@@ -141,8 +143,8 @@ const WARD_HATCH = { band: 13, pitch: 5, line: 1.1, gold: 0.32, shade: 0.18 };
 // so the print build lightens the land, the water and New Jersey, and eases the Ward hatching's shade.
 // The screen board is darker than the print one on purpose (Nick, 2026-12-24), so change the two together.
 // Set by simulating a coated European press (FOGRA39; board-handoff.md, Print lift), since Nick
-// can't print a strip first: 1.23 came out paler there than the board he had called too bright.
-const PRINT_LIFT = { light: 1.14, sat: 1.1, wardShade: 0.14 };
+// can't print a strip first. A press's black is paler than a screen's, so dark land needs little.
+const PRINT_LIFT = { light: 1.1, sat: 1.1, wardShade: 0.14 };
 let MODE = 'screen'; // set by buildSvg
 function lift(hex) {
   return MODE === 'print' ? tone(hex, PRINT_LIFT.light, PRINT_LIFT.sat) : hex;
@@ -204,20 +206,24 @@ const BORO_LABELS = geo.labels.boro, WATER_LABELS = geo.labels.water;
 // A bridge's name sits in the water beside it, along the river, on the side and at the angle the
 // drafting chose (geo.labels.bridges), BRIDGE_GAP clear of the bridge's crossbars, so every name
 // stands the same distance off its bridge whatever its length. Placed once the type is measured.
-const BRIDGE_GAP = 8, BRIDGE_REACH = 7.5; // the bridge's half-width along the river, to its crossbars' outer edge
+const BRIDGE_GAP = 5.5, BRIDGE_REACH = 7.5; // the bridge's half-width along the river, to its crossbars' outer edge
+// The river turns under the Bronx just past the Queensboro, so its name sits off the middle of the
+// channel, towards Queens, and keeps off the Bronx's shorelines (Nick, 2026-12-24).
+const BRIDGE_ASIDE = { 'Queensboro Bridge': 7 };
 function bridgeLabel(name) {
   const b = geo.bridges.find(q => q.name === name), [lx, ly, r] = geo.labels.bridges[name];
   const m = [(b.a[0] + b.b[0]) / 2, (b.a[1] + b.b[1]) / 2], t = r * Math.PI / 180, u = [Math.cos(t), Math.sin(t)];
   const side = Math.sign((lx - m[0]) * u[0] + (ly - m[1]) * u[1]) || 1;
   const k = side * (BRIDGE_REACH + BRIDGE_GAP + width(TYPE.bridge, name) / 2);
-  return [m[0] + u[0] * k, m[1] + u[1] * k, r];
+  const n = BRIDGE_ASIDE[name] || 0;
+  return [m[0] + u[0] * k - u[1] * n, m[1] + u[1] * k + u[0] * n, r];
 }
 
 // ---------------------------------------------------------------- type
 const TYPE = {
   boro: { family: 'Cinzel', weight: 700, size: 19, spacing: 2.6 }, // spacing 3.6 until 2026-10-07
   water: { family: 'Barlow Condensed', weight: 600, size: 10, spacing: 3.4, italic: true },
-  bridge: { family: 'Barlow Condensed', weight: 600, size: 8, spacing: 0.8, italic: true },
+  bridge: { family: 'Barlow Condensed', weight: 600, size: 8, spacing: 0.6, italic: true },
   keyHead: { family: 'Barlow Condensed', weight: 700, size: 9.5, spacing: 0.8 },
   panelHead: { family: 'Cinzel', weight: 700, size: 11.5, spacing: 3.2 },
   small: { family: 'Barlow Condensed', weight: 700, size: 8, spacing: 1.3 },
@@ -1479,14 +1485,14 @@ const hide = (id, filter, content) => `<g id="${id}" filter="url(#${filter})"><r
 // Pressure gauge's lamps are left alone.
 const NOT_GOLD = new Set([C.ink, C.body, '#f5e9d9', '#e3c04f']);
 function ageGold(svg) {
-  const k = STYLE.brass === 1 ? 0.84 : STYLE.brass / 100;
+  const k = STYLE.brass === 1 ? 0.92 : STYLE.brass / 100;
   return svg.replace(/#[0-9a-f]{6}(?=["'])/g, hex => {
     if (NOT_GOLD.has(hex)) return hex;
     const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255), d = r - b, l = (r + b) / 2;
     if (!(r >= g && g > b) || l < 0.24 || d / (1 - Math.abs(2 * l - 1)) < 0.3) return hex;
     const w = Math.max(0, Math.min(1, (60 * (g - b) / d - 26) / 10)); // the hue, 26 to 36 degrees
     const g2 = Math.round(255 * (g - 0.09 * d * w)).toString(16).padStart(2, '0'); // a few degrees warmer, or it greys to khaki
-    return tone(hex.slice(0, 3) + g2 + hex.slice(5), 1 - (1 - k) * w, 1 - 0.2 * w);
+    return tone(hex.slice(0, 3) + g2 + hex.slice(5), 1 - (1 - k) * w, 1 - 0.14 * w);
   });
 }
 function buildSvg(...a) { return STYLE.brass ? ageGold(drawSvg(...a)) : drawSvg(...a); }

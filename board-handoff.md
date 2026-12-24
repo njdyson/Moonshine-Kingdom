@@ -640,23 +640,29 @@ sizes). Nick floated the Federal Crackdown Tracker for that strip; not taken.
   so it sits on a small gold shield, and **Staten Island has none**: no Squad patrols it. It
   was a gold square on all five Boroughs, 1 to 5.
 
-### The jewel look, and the style switches (2026-12-24)
+### The speakeasy look, and the style switches (2026-12-24)
 
 Nick: "I want it to feel stunning and luxury." The board's look is `LOOK` in `build_board.js`,
-**jewel-box**, picked by Nick from two drafts and then trimmed with him the same day. It lives behind
-switches, so another can be proofed without touching the committed board:
+**speakeasy**. It is the **jewel-box** draft, trimmed with him that morning, recoloured the same afternoon:
+the jewel colours were "a bit too bright", and he wanted classy but "underground mobster ... embrace more
+dark tones". From three darker drafts he picked oxblood and tobacco (`tobacco`: oxblood, bottle green,
+aubergine, whiskey, slate, near-black water) over near black (`midnight`) and the jewel hues turned down
+(`smoke`). Its gold is **old brass** (`brass`, `ageGold()`), darker, greyer and a few degrees warmer. Then he
+asked for the contrast "lifted a touch": the floors' middles and the brass went up, the edges and the water
+down. A bigger lift was drafted and read as the jewel board again. The look lives behind switches, so another can be proofed without touching the committed board:
 
 ```
-node tools/build_board.js --style=jewel-box,water=echo --out=/tmp/proof   # change one switch
+node tools/build_board.js --style=speakeasy,water=echo --out=/tmp/proof   # change one switch
 node tools/build_board.js --style=black-tie --out=/tmp/proof     # the restrained draft
 node tools/build_board.js --style=plain --out=/tmp/proof         # the muted board before 2026-12-24
 ```
 
 `--mode=print` draws the print colours and `--scale=N` a larger JPEG.
 
-| Switch | What it does | black-tie | jewel-box (the board) |
+| Switch | What it does | black-tie | speakeasy (the board) |
 | --- | --- | --- | --- |
-| `palette` | The land's, water's and New Jersey's colours | velvet | jewel |
+| `palette` | The land's, water's and New Jersey's colours | velvet | tobacco |
+| `brass` | Every gold aged to old brass (1, or a lightness in percent) | | 1 |
 | `foil` | Gold linework graded like foil under a lamp | on | on |
 | `water` | `waves`: gold Deco scallops, fading out under every name. `echo`: hairlines repeating the coast. `depth`: smooth, paler over the shallows. `tone`: the scallops in blue alone | echo | waves |
 | `quiet` | Docks', Wards' and Speakeasies' edges step back; corners too small for a fan go without | on | on |
@@ -684,9 +690,9 @@ What Nick decided:
 - **Richmond Hill has its fans.** The sign covered its top right corner, so its centre line is set by
   hand (`SIGN_MID`). Its bottom edge is 30 units long, which is what caps every fan at 25.
 
-mk-online serves this board since the same day (04ea7ac, its PR #104).
+mk-online serves this board since the same day.
 The Town Planner's Borough cells wear the print board's colours (`.b-mn` and its siblings), so change both.
-No paper proof yet. Red men on Manhattan and Rum cubes on Brooklyn are the tight contrasts.
+No paper proof yet. Red men on Manhattan is the tight contrast; the darker floors gave the Rum cube on Brooklyn more room.
 
 Tried and dropped: **black marble water with gold veins** (the veins read as cracks, or as the shipping
 lanes Nick cut); a yellow lamp over High Society (it greyed the colours); a reeded frame band (it read
@@ -748,13 +754,13 @@ as a ruler); small fans in short corners.
   Staten Island in to 12 mm was tried and put back (Nick: too tight to the land). On a wrapped
   board, the HEAT plate and the gold edge, at about 4 mm, are the parts at risk.
 - **Print lift** (`PRINT_LIFT`, 2026-09-29): dark tones print darker than on screen (ink spreads
-  on the paper), so the print build alone lifts the land, water and New Jersey (lightness x1.14,
+  on the paper), so the print build alone lifts the land, water and New Jersey (lightness x1.1,
   saturation x1.1) and eases the shade under the Ward hatching (18% to 14%). The screen build is untouched.
   Nick sends the file straight to a board printer in Germany with no strip first (2026-12-24), so the lift and
   the leather were set by simulating a coated European press (the FOGRA39 profile in Debian's `colord-data`,
   relative colorimetric with black point compensation). Average lightness of the five Boroughs' floors and the
-  water (L*, 0 black to 100 white): the screen board 19.8, the board Nick called too bright 26.3; on the press,
-  27.2 at x1.14 and 28.7 at x1.23. A press's black is itself about L* 16, so dark tones come out paler and flatter
+  water (L*, 0 black to 100 white): the jewel board Nick called too bright 26.3; today's screen board 16.1, its
+  print file 17.6, and that file on the press 22.6. A press's black is itself about L* 16, so dark tones come out paler and flatter
   there, not blacker; dim light over the table is what darkens them, and the lift is for that. Uncoated paper would
   print far paler (37.9). Total ink peaks at 300%. The leather is shading only (no displacement), so it never moves a line.
 - **Heat Track sockets are the Ledger's**: 39 mm casino chips, 2 mm apart, in a tray padded
@@ -780,11 +786,13 @@ keeps them on a re-trace.
 | Williamsburg Bridge | Five Points and Williamsburg | 1903 |
 | Brooklyn Bridge | The Bowery and Red Hook | 1883 |
 
-- **Each name stands the same distance off its bridge** (Nick, 2026-10-07): 8 units clear of the
-  crossbars (`BRIDGE_GAP` in `build_board.js`), measured from the name's real width, so a long
+- **Each name stands the same distance off its bridge** (Nick, 2026-10-07): 5.5 units clear of the
+  crossbars (`BRIDGE_GAP` in `build_board.js`; 8 until 2026-12-24), measured from the name's real width, so a long
   name sits no closer than a short one. The gaps had run from 1.4 (Williamsburg) to 14.4 (Hell
   Gate), because the drafting set each name's centre a fixed distance off. The drafting now gives
-  only the side and the angle (`bridgeLabels()`), and the build places the name.
+  only the side and the angle (`bridgeLabels()`), and the build places the name. The Queensboro's sits 7 units
+  off the channel's middle, towards Queens (`BRIDGE_ASIDE`): the river turns there, and its last letters ran
+  over the Bronx's shorelines (Nick, 2026-12-24).
 
 - **The Queensboro was moved.** The Affinity board had this crossing from upper East Harlem, which
   is the Triborough's line (opened 1936). The 1929 crossing runs from East 59th Street to Long
@@ -890,7 +898,7 @@ keeps them on a re-trace.
   boiler both ways: every numeral, 2 to 12, now sits within 0.4 units (under 0.1 mm on the
   board) of the boiler's centre, measured off the rendered tokens. The plate and its drawn bounds (`BOX`) are unchanged, so no
   sign moved.
-- **Muted Borough tones** (until 2026-12-24, when the jewel look replaced them; see The jewel look). Mob colours aren't set and the Squads are blue, so the land stays
+- **Muted Borough tones** (until 2026-12-24, when the jewel look, then the speakeasy one, replaced them; see The speakeasy look). Mob colours aren't set and the Squads are blue, so the land stays
   quiet. Brooklyn moved from red to bronze to part it from Manhattan. Queens moved from a blue
   violet (`#3f3a57`) to a warmer violet (`#4a3857`), because the old one sat too close to the
   water (Nick, 2026-09-29); a dusty mauve (`#4f3a52`) was tried and leaned towards Manhattan.
