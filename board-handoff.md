@@ -391,6 +391,54 @@ Brooklyn and Queens' larger ones (Astoria, Brownsville, Jamaica, Richmond Hill, 
 Hook, Flushing) at 106 to 109. Closing it further means shrinking those more, and
 the levers left (Jamaica Bay, a higher south shore) are the ones that read as dead water.
 
+### Evening out again, on 22 Districts (2026-12-24)
+
+Nick: "I want to even up the district sizes as much as poss. Eg the Manhattan districts look
+generally bigger than the Bronx ones ... I don't mind Jamaica being bigger as the exception
+because of the rockaways." The yardstick is still visible area. The connection graph is unchanged,
+and so are the drafting's checks.
+
+| Visible area (cm²) | Before | Now |
+| --- | --- | --- |
+| Manhattan: West Side, Sugar Hill, Tenderloin, Five Points, Bowery | 118, 101, 116, 103, 108 (mean 109) | 104, 102, 103, 105, 104 (mean 104) |
+| The Bronx: Belmont, Fordham, Morris Park, Hunts Point, Throggs Neck | 99, 87, 96, 93, 100 (mean 95) | 105, 100, 100, 101, 101 (mean 101) |
+| Queens: Astoria, Whitestone, Richmond Hill, Flushing, Jamaica | 114, 121, 103, 98, 140 (mean 115) | 105, 106, 107, 104, 139 (mean 112) |
+| Brooklyn: Williamsburg, Red Hook, Brownsville, Coney Island, Canarsie | 102, 106, 117, 107, 109 (mean 108) | 100, 107, 108, 104, 105 (mean 105) |
+| Staten Island: Stapleton, Tottenville | 95, 102 (mean 98) | 105, 104 (mean 104) |
+| All but Jamaica | mean 104.5, sd 8.7, 87 to 121 | mean 103.9, sd 2.2, 100 to 108 |
+
+The smallest room went from 51 cm² (Fordham) to 60 (Williamsburg). What moved (each setting in
+`draft_board.js` notes its old value):
+
+- **The Bronx came down 12** (`hellGate`, `corner`), into Manhattan's top and Queens' north shore, so
+  Astoria and Whitestone paid for it. Hunts Point's top (`huntsTop`) and Throggs Neck's (`bronxRow`)
+  came down with it, and Fordham widened 13 (`bronxCols`).
+- **Manhattan gave up its slack**: West Side / Sugar Hill moved 19 west (`manhattanSplit`), Tenderloin /
+  Five Points about 7 west, to drop straight from the crook (`fpCol` 0), Tenderloin / Bowery rose 7, the
+  Bowery's foot rose 10, and the Hudson went from 44 to 46.
+- **Queens**: Astoria's and Whitestone's bottom rose 7 (`astoriaCorona`, `queensRows`), to Richmond
+  Hill and Flushing.
+- **Brooklyn**: Red Hook's line with Brownsville moved 11 east (`bkCol`), which trims Brownsville, and Red
+  Hook's harbour shore came in to match (`harbour`, `rhStub`); Coney Island / Canarsie followed 9 east.
+- **Staten Island** widened 14 as the Narrows moved east, and its top rose 6. The Kill van Kull is 48 wide (44).
+
+Settings that were fixed numbers are now in SETTINGS (`hudson`, `eastRiver`, `harbour`, `boweryBank`,
+`bkCol`, `bronxEast`, `siFoot`, `rockawayTop`). `sugarCut` is gone: Sugar Hill's north-east side is
+now always one 45-degree line to the crook. The drafting stops if `sugarTop` leaves `corner[1]` or
+`astoriaCorona` leaves `queensRows[0]`, since either makes a level border slope; `tune_board.js`
+moves some of these alone, so it needs bringing up to date before it is used again.
+
+**Hangers**: `placeSign()` now charges extra for a hanger past 60 units (`HANG_LONG`), so Sugar
+Hill's went from 98 to 88 (7 off centre) and West Side's from 85 to 83 (19 off centre). Sugar Hill's
+is still the longest. Williamsburg's grew from 40 to 51. The Queensboro's name moved to clear Hunts
+Point's shore.
+
+What stops it getting closer: Red Hook / Brownsville and Canarsie / Brownsville already sit at the
+minimum border; the Bronx is boxed in by the frame and its name; the Heat corner fixes the Hudson; and
+West Side and Sugar Hill can't narrow without losing their signs.
+
+Nick: "The district sizes are much better." Proofs: `/mnt/project-files/board-proofs/even-luxury-2026-12-24/`.
+
 ### The Borough names
 
 Nick, 2026-10-07: Staten Island's name sat off the island's centre (it had been kept clear of the
@@ -592,6 +640,58 @@ sizes). Nick floated the Federal Crackdown Tracker for that strip; not taken.
   so it sits on a small gold shield, and **Staten Island has none**: no Squad patrols it. It
   was a gold square on all five Boroughs, 1 to 5.
 
+### The jewel look, and the style switches (2026-12-24)
+
+Nick: "I want it to feel stunning and luxury." The board's look is `LOOK` in `build_board.js`,
+**jewel-box**, picked by Nick from two drafts and then trimmed with him the same day. It lives behind
+switches, so another can be proofed without touching the committed board:
+
+```
+node tools/build_board.js --style=jewel-box,water=echo --out=/tmp/proof   # change one switch
+node tools/build_board.js --style=black-tie --out=/tmp/proof     # the restrained draft
+node tools/build_board.js --style=plain --out=/tmp/proof         # the muted board before 2026-12-24
+```
+
+`--mode=print` draws the print colours and `--scale=N` a larger JPEG.
+
+| Switch | What it does | black-tie | jewel-box (the board) |
+| --- | --- | --- | --- |
+| `palette` | The land's, water's and New Jersey's colours | velvet | jewel |
+| `foil` | Gold linework graded like foil under a lamp | on | on |
+| `water` | `waves`: gold Deco scallops, fading out under every name. `echo`: hairlines repeating the coast. `depth`: smooth, paler over the shallows. `tone`: the scallops in blue alone | echo | waves |
+| `quiet` | Docks', Wards' and Speakeasies' edges step back; corners too small for a fan go without | on | on |
+| `society` | High Society: a heavy gold frame and solid-bladed fans | on | on |
+| `nameplates` | High Society's signs are gilt plates with the name cut in | | on |
+| `tramlines` | The frame's stitching becomes a second gold line | | on |
+| `title` | NEW YORK's width | 110 | 130 |
+| `sunrise` | A Deco sun on New Jersey's shore (`sun`), or with broad tonal rays (1) | | |
+
+What Nick decided:
+
+- **One even colour a Borough, dark and gritty on a screen, lighter in print.** High Society floors were
+  lit brighter in the first draft; that is gone, and the gold plates, frames and fans mark High Society.
+  He asked for the brighter end ("as they will print more dull"), saw it, and found it too bright: "tone
+  it down a bit, and make the screen version darker still (I like the gritty look, just need to make sure
+  it doesn't print too dark)". So the palette is the screen's, and `PRINT_LIFT` brings the print file
+  back up. Judge the lift from a proof strip, never from the print preview on a screen.
+- **Every corner fan is the same**: one size, one quarter circle, one flat gold, in square corners only.
+  A fan in Sugar Hill's blunt corner opened wider than its neighbours, and the foil turned one pale and the
+  next dark ("how uneven they look in size and colour"). A corner needs clear edges and no sign over it.
+  Sugar Hill's left hanger sits further in (`HANGER_IN`) so it doesn't cross its fan.
+- **New Jersey is plain.** The sun and its rays were in the first draft and he cut them.
+- **The gold waves stay.** He doubted them, saw the three calmer waters above, and came back:
+  "it's more obviously a water and growing on me (looks art deco)".
+- **Richmond Hill has its fans.** The sign covered its top right corner, so its centre line is set by
+  hand (`SIGN_MID`). Its bottom edge is 30 units long, which is what caps every fan at 25.
+
+mk-online serves this board since the same day (04ea7ac, its PR #104).
+The Town Planner's Borough cells wear the print board's colours (`.b-mn` and its siblings), so change both.
+No paper proof yet: print a strip first. Red men on Manhattan and Rum cubes on Brooklyn are the tight contrasts.
+
+Tried and dropped: **black marble water with gold veins** (the veins read as cracks, or as the shipping
+lanes Nick cut); a yellow lamp over High Society (it greyed the colours); a reeded frame band (it read
+as a ruler); small fans in short corners.
+
 ## Files
 
 - `Art/Board/Traced/board-geometry.json`: the traced map, the skeleton the drafting reads. The
@@ -785,7 +885,7 @@ keeps them on a re-trace.
   boiler both ways: every numeral, 2 to 12, now sits within 0.4 units (under 0.1 mm on the
   board) of the boiler's centre, measured off the rendered tokens. The plate and its drawn bounds (`BOX`) are unchanged, so no
   sign moved.
-- **Muted Borough tones.** Mob colours aren't set and the Squads are blue, so the land stays
+- **Muted Borough tones** (until 2026-12-24, when the jewel look replaced them; see The jewel look). Mob colours aren't set and the Squads are blue, so the land stays
   quiet. Brooklyn moved from red to bronze to part it from Manhattan. Queens moved from a blue
   violet (`#3f3a57`) to a warmer violet (`#4a3857`), because the old one sat too close to the
   water (Nick, 2026-09-29); a dusty mauve (`#4f3a52`) was tried and leaned towards Manhattan.
