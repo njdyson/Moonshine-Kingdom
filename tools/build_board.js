@@ -75,8 +75,8 @@ const BOROUGHS = {
   SI: { n: 5, name: 'Staten Island', fill: ['#374e4b', '#233432'] }, // verdigris (a warm grey until 2026-10-07, too near New Jersey's)
 };
 // ---------------------------------------------------------------- style switches
-// The board's look is LOOK, below: jewel-box since 2026-12-24 (Nick's pick; board-handoff.md,
-// Style switches). Proof another from STYLES, or change one switch of any of them, with
+// The board's look is LOOK, below: speakeasy since 2026-12-24 (Nick's pick; board-handoff.md,
+// The speakeasy look). Proof another from STYLES, or change one switch of any of them, with
 //   node tools/build_board.js --style=black-tie --out=/tmp/proof
 //   node tools/build_board.js --style=jewel-box,water=depth --out=/tmp/proof
 // A --style build writes its screen SVG and JPEG to --out alone and leaves the committed board
@@ -90,14 +90,16 @@ const STYLE_OFF = {
   nameplates: 0, // High Society's signs are gilt plates with the name cut in, like HEAT
   tramlines: 0, // the frame's stitching becomes a second gold line, and its corners' fans solid blades
   sunrise: 0, // New Jersey: 'sun', a Deco sun on the Hudson shore; 1, with its rays the width of the ground
+  brass: 0, // the gold aged to old brass: 1, or a lightness in percent
   title: 110, // NEW YORK's width
 };
 const STYLES = {
   'plain': {},
   'black-tie': { palette: 'velvet', foil: 1, water: 'echo', quiet: 1, society: 1 },
   'jewel-box': { palette: 'jewel', foil: 1, water: 'waves', quiet: 1, society: 1, nameplates: 1, tramlines: 1, title: 130 },
+  'speakeasy': { palette: 'tobacco', brass: 1, foil: 1, water: 'waves', quiet: 1, society: 1, nameplates: 1, tramlines: 1, title: 130 },
 };
-const LOOK = 'jewel-box';
+const LOOK = 'speakeasy';
 const STYLE_ARG = arg('style') || process.env.BOARD_STYLE || '';
 const STYLE = { ...STYLE_OFF };
 for (const t of (STYLE_ARG || LOOK).split(',').filter(Boolean)) {
@@ -107,13 +109,17 @@ for (const t of (STYLE_ARG || LOOK).split(',').filter(Boolean)) {
   Object.assign(STYLE, v === undefined ? STYLES[k] : { [k]: /^\d*$/.test(v) ? +v : v });
 }
 // Colour comes from saturation more than lightness, so the mobs' amber, red, blue and green, and
-// the two barrel cubes, keep their contrast on it. Rum's brown on Brooklyn is the tight one. The
-// jewel land is one even colour a Borough, dark and gritty on a screen (Nick, 2026-12-24, who found
-// a brighter one too bright); PRINT_LIFT, below, is what keeps it from printing too dark.
+// the two barrel cubes, keep their contrast on it. Each palette is one even colour a Borough. The
+// board wears tobacco: oxblood, bottle green, aubergine, whiskey and slate on near-black water
+// (Nick, 2026-12-24: the jewel colours were too bright, and the board should feel like an underground
+// mobster's). PRINT_LIFT, below, is what keeps it from printing too dark.
 // Each palette: the Boroughs' [middle, edge], the water's [middle, edge], New Jersey.
 const PALETTES = {
   velvet: { MN: ['#5e2530', '#2e1016'], BX: ['#20483a', '#0d241b'], QN: ['#422d58', '#1f132f'], BK: ['#573d1e', '#2b1c0c'], SI: ['#23494c', '#0c2427'], sea: ['#090e14', '#090e14'], offboard: '#1b1714' },
   jewel: { MN: ['#631a27', '#46121b'], BX: ['#0f4434', '#0a3024'], QN: ['#402461', '#2c1944'], BK: ['#57390f', '#3d280a'], SI: ['#114751', '#0c3239'], sea: ['#0a1a2c', '#0a1a2c'], offboard: '#1d1712' },
+  smoke: { MN: ['#4b1720', '#2f0e14'], BX: ['#12362b', '#0a221b'], QN: ['#30203f', '#1d1327'], BK: ['#43301a', '#2a1e10'], SI: ['#17373e', '#0e2328'], sea: ['#07111b', '#07111b'], offboard: '#15110e' },
+  tobacco: { MN: ['#551a1e', '#22090b'], BX: ['#234130', '#0e1a12'], QN: ['#41294a', '#190f1d'], BK: ['#573f20', '#23190c'], SI: ['#273f48', '#0f171a'], sea: ['#070a0e', '#070a0e'], offboard: '#120e0b' },
+  midnight: { MN: ['#350f14', '#1e080b'], BX: ['#0d261d', '#071610'], QN: ['#22172e', '#130d1a'], BK: ['#30210f', '#1b1308'], SI: ['#10272c', '#09171a'], sea: ['#05090e', '#05090e'], offboard: '#100d0a' },
 };
 if (STYLE.palette) {
   const P = PALETTES[STYLE.palette];
@@ -136,8 +142,9 @@ const WARD_HATCH = { band: 13, pitch: 5, line: 1.1, gold: 0.32, shade: 0.18 };
 // Print lift: dark tones print darker than they look on a screen (ink spreads on the paper),
 // so the print build lightens the land, the water and New Jersey, and eases the Ward hatching's shade.
 // The screen board is darker than the print one on purpose (Nick, 2026-12-24), so change the two together.
-// A starting point, not a measured profile: judge it from a printed proof strip.
-const PRINT_LIFT = { light: 1.23, sat: 1.1, wardShade: 0.14 };
+// Set by simulating a coated European press (FOGRA39; board-handoff.md, Print lift), since Nick
+// can't print a strip first. A press's black is paler than a screen's, so dark land needs little.
+const PRINT_LIFT = { light: 1.1, sat: 1.1, wardShade: 0.14 };
 let MODE = 'screen'; // set by buildSvg
 function lift(hex) {
   return MODE === 'print' ? tone(hex, PRINT_LIFT.light, PRINT_LIFT.sat) : hex;
@@ -199,20 +206,24 @@ const BORO_LABELS = geo.labels.boro, WATER_LABELS = geo.labels.water;
 // A bridge's name sits in the water beside it, along the river, on the side and at the angle the
 // drafting chose (geo.labels.bridges), BRIDGE_GAP clear of the bridge's crossbars, so every name
 // stands the same distance off its bridge whatever its length. Placed once the type is measured.
-const BRIDGE_GAP = 8, BRIDGE_REACH = 7.5; // the bridge's half-width along the river, to its crossbars' outer edge
+const BRIDGE_GAP = 5.5, BRIDGE_REACH = 7.5; // the bridge's half-width along the river, to its crossbars' outer edge
+// The river turns under the Bronx just past the Queensboro, so its name sits off the middle of the
+// channel, towards Queens, and keeps off the Bronx's shorelines (Nick, 2026-12-24).
+const BRIDGE_ASIDE = { 'Queensboro Bridge': 7 };
 function bridgeLabel(name) {
   const b = geo.bridges.find(q => q.name === name), [lx, ly, r] = geo.labels.bridges[name];
   const m = [(b.a[0] + b.b[0]) / 2, (b.a[1] + b.b[1]) / 2], t = r * Math.PI / 180, u = [Math.cos(t), Math.sin(t)];
   const side = Math.sign((lx - m[0]) * u[0] + (ly - m[1]) * u[1]) || 1;
   const k = side * (BRIDGE_REACH + BRIDGE_GAP + width(TYPE.bridge, name) / 2);
-  return [m[0] + u[0] * k, m[1] + u[1] * k, r];
+  const n = BRIDGE_ASIDE[name] || 0;
+  return [m[0] + u[0] * k - u[1] * n, m[1] + u[1] * k + u[0] * n, r];
 }
 
 // ---------------------------------------------------------------- type
 const TYPE = {
   boro: { family: 'Cinzel', weight: 700, size: 19, spacing: 2.6 }, // spacing 3.6 until 2026-10-07
   water: { family: 'Barlow Condensed', weight: 600, size: 10, spacing: 3.4, italic: true },
-  bridge: { family: 'Barlow Condensed', weight: 600, size: 8, spacing: 0.8, italic: true },
+  bridge: { family: 'Barlow Condensed', weight: 600, size: 8, spacing: 0.6, italic: true },
   keyHead: { family: 'Barlow Condensed', weight: 700, size: 9.5, spacing: 0.8 },
   panelHead: { family: 'Cinzel', weight: 700, size: 11.5, spacing: 3.2 },
   small: { family: 'Barlow Condensed', weight: 700, size: 8, spacing: 1.3 },
@@ -1267,7 +1278,7 @@ function defs(fontCss, mode) {
   s += `<linearGradient id="heatLip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${GILT[2]}"/><stop offset=".5" stop-color="${GILT[1]}"/><stop offset="1" stop-color="${GILT[0]}"/></linearGradient>`;
   s += `<linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.panelA}"/><stop offset="1" stop-color="${C.panelB}"/></linearGradient>`;
   s += `<radialGradient id="sea" cx=".55" cy=".5" r=".75"><stop offset="0" stop-color="${lift(C.sea[0])}"/><stop offset="1" stop-color="${lift(C.sea[1])}"/></radialGradient>`;
-  s += `<filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="4.5"/></filter>`;
+  s += `<filter id="soft" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="4.5"/></filter>`;
   const H = WARD_HATCH, shade = MODE === 'print' ? PRINT_LIFT.wardShade : H.shade;
   s += `<pattern id="precinctHatch" patternUnits="userSpaceOnUse" width="${PRECINCT_MARK.pitch}" height="${PRECINCT_MARK.pitch}" patternTransform="rotate(-45)"><path d="M0 0 V${PRECINCT_MARK.pitch}" stroke="${PRECINCT_MARK.blue}" stroke-opacity="${PRECINCT_MARK.hatch}" stroke-width="${PRECINCT_MARK.line}"/></pattern>`;
   s += `<pattern id="wardHatch" patternUnits="userSpaceOnUse" width="${H.pitch}" height="${H.pitch}" patternTransform="rotate(45)"><rect width="${H.pitch}" height="${H.pitch}" fill="#000" fill-opacity="${shade}"/><path d="M0 0 V${H.pitch}" stroke="${C.goldLine}" stroke-opacity="${STYLE.quiet ? 0.22 : H.gold}" stroke-width="${STYLE.quiet ? 0.8 : H.line}"/></pattern>`;
@@ -1293,9 +1304,9 @@ function defs(fontCss, mode) {
 // corner, a finer, flatter skin stitched in. The screen presets drop the pebbles.
 const LEATHER = {
   print: {
-    board: { pebbles: { field: 'pebbleField', blur: 0.85, amount: 0.55, under: 0.37 }, micro: [0.9, 0.03], wrinkle: [0.016, 0.6], relief: 2.9, depth: 0.42, sheen: 0.12, dye: 0.3 },
+    board: { pebbles: { field: 'pebbleField', blur: 0.85, amount: 0.5, under: 0.4 }, micro: [0.9, 0.03], wrinkle: [0.016, 0.6], relief: 2.1, depth: 0.28, sheen: 0.06, dye: 0.3 },
     water: { micro: [1.1, 0.02], wrinkle: [0.012, 0.8], relief: 1.6, depth: 0.32, sheen: 0.14, dye: 0.25 },
-    fine: { pebbles: { field: 'pebbleFieldFine', blur: 0.45, amount: 0.6, under: 0.6 }, micro: [1.6, 0.03], wrinkle: [0.03, 0.2], relief: 2.3, depth: 0.4, sheen: 0.08, dye: 0.12 },
+    fine: { pebbles: { field: 'pebbleFieldFine', blur: 0.45, amount: 0.6, under: 0.6 }, micro: [1.6, 0.03], wrinkle: [0.03, 0.2], relief: 1.8, depth: 0.3, sheen: 0.05, dye: 0.12 },
   },
   screen: {
     board: { pebbles: { field: 'pebbleField', blur: 0.85, amount: 0.25, under: 0.6 }, wrinkle: [0.012, 1], relief: 2.3, depth: 0.35, sheen: 0.05, dye: 0.25 },
@@ -1469,7 +1480,23 @@ function allText() {
 // of the board (the land, once the water had a layer of its own) it rendered the pebbles
 // soft at preview scale, though not at 300dpi.
 const hide = (id, filter, content) => `<g id="${id}" filter="url(#${filter})"><rect width="1080" height="1080" fill="none"/>${content}</g>`;
-function buildSvg(fontCss, mode, placed) {
+// Aged brass: every gold in the drawing, darker and greyer. A colour counts as gold by its hue
+// (easing out towards the Raid's copper and the Rum cube's brown); the lettering's cream and the
+// Pressure gauge's lamps are left alone.
+const NOT_GOLD = new Set([C.ink, C.body, '#f5e9d9', '#e3c04f']);
+function ageGold(svg) {
+  const k = STYLE.brass === 1 ? 0.92 : STYLE.brass / 100;
+  return svg.replace(/#[0-9a-f]{6}(?=["'])/g, hex => {
+    if (NOT_GOLD.has(hex)) return hex;
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255), d = r - b, l = (r + b) / 2;
+    if (!(r >= g && g > b) || l < 0.24 || d / (1 - Math.abs(2 * l - 1)) < 0.3) return hex;
+    const w = Math.max(0, Math.min(1, (60 * (g - b) / d - 26) / 10)); // the hue, 26 to 36 degrees
+    const g2 = Math.round(255 * (g - 0.09 * d * w)).toString(16).padStart(2, '0'); // a few degrees warmer, or it greys to khaki
+    return tone(hex.slice(0, 3) + g2 + hex.slice(5), 1 - (1 - k) * w, 1 - 0.14 * w);
+  });
+}
+function buildSvg(...a) { return STYLE.brass ? ageGold(drawSvg(...a)) : drawSvg(...a); }
+function drawSvg(fontCss, mode, placed) {
   MODE = mode; PLACED = placed;
   const water = `<rect width="1080" height="1080" fill="url(#sea)"/>` + waterLining() + landShadow();
   const pierList = placePiers(), laneArt = rumRowArrow();
@@ -1569,6 +1596,20 @@ async function render(browser, outputs) {
   }
 }
 
+// Chromium's PDF doesn't say which part of the page is bleed, and a printer may take the whole page for
+// the board. So its page object is rewritten with the trim and bleed boxes, as an update added to the
+// file's end. size and bleed in points. Chromium rounds the page up to a whole pixel and lays the board at
+// its top left, and a PDF measures from the bottom, so top is the page's own height.
+function markTrim(file, size, bleed) {
+  const pdf = fs.readFileSync(file), text = pdf.toString('latin1');
+  const page = text.match(/\n(\d+) 0 obj\n(<<\/Type \/Page\n[\s\S]*?)>>\nendobj/), trailer = text.match(/trailer\n<<([\s\S]*?)>>\nstartxref\n(\d+)/);
+  if (!page || !trailer) throw new Error("The PDF isn't laid out as markTrim expects, so its trim box is missing");
+  const top = +page[2].match(/\/MediaBox \[0 0 \S+ (\S+)\]/)[1];
+  const box = (name, m) => `/${name} [${[m, top - size + m, size - m, top - m].map(v => v.toFixed(3)).join(' ')}]\n`;
+  const obj = `${page[1]} 0 obj\n${page[2]}\n${box('BleedBox', 0)}${box('TrimBox', bleed)}>>\nendobj\n`, at = pdf.length + 1, xref = at + obj.length;
+  const tail = `xref\n${page[1]} 1\n${String(at).padStart(10, '0')} 00000 n \ntrailer\n<<${trailer[1]}\n/Prev ${trailer[2]}>>\nstartxref\n${xref}\n%%EOF\n`;
+  fs.appendFileSync(file, Buffer.from('\n' + obj + tail, 'latin1'));
+}
 // The print PDF: one 24in page holding the 300dpi render as a JPEG. Printing the SVG
 // straight to PDF would rasterise its filters at the browser's own, lower resolution.
 async function printPdf(browser, svg) {
@@ -1581,6 +1622,7 @@ async function printPdf(browser, svg) {
   await page.goto('file://' + html);
   await page.evaluate(() => document.images[0].decode());
   await page.pdf({ path: OUT.printPdf, width: `${inch}in`, height: `${inch}in`, printBackground: true, pageRanges: '1' });
+  markTrim(OUT.printPdf, inch * 72, BLEED * BOARD_IN * 72 / 1080);
   await page.close();
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('wrote', path.relative(ROOT, OUT.printPdf));
