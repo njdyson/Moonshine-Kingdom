@@ -668,16 +668,23 @@ node tools/build_board.js --style=plain --out=/tmp/proof         # the muted boa
 
 What Nick decided:
 
-- **One even colour a Borough, on the brighter end** ("as they will print more dull"). High Society
-  floors were lit brighter in the first draft; that is gone, and every District took about that
-  brightness instead, with less fall-off to the edges. The gold plates, frames and fans mark High Society.
+- **One even colour a Borough, dark and gritty on a screen, lighter in print.** High Society floors were
+  lit brighter in the first draft; that is gone, and the gold plates, frames and fans mark High Society.
+  He asked for the brighter end ("as they will print more dull"), saw it, and found it too bright: "tone
+  it down a bit, and make the screen version darker still (I like the gritty look, just need to make sure
+  it doesn't print too dark)". So the palette is the screen's, and `PRINT_LIFT` brings the print file
+  back up. Judge the lift from a proof strip, never from the print preview on a screen.
+- **Every corner fan is the same**: one size, one quarter circle, one flat gold, in square corners only.
+  A fan in Sugar Hill's blunt corner opened wider than its neighbours, and the foil turned one pale and the
+  next dark ("how uneven they look in size and colour"). A corner needs clear edges and no sign over it.
+  Sugar Hill's left hanger sits further in (`HANGER_IN`) so it doesn't cross its fan.
 - **New Jersey is plain.** The sun and its rays were in the first draft and he cut them.
 - **The gold waves stay.** He doubted them, saw the three calmer waters above, and came back:
   "it's more obviously a water and growing on me (looks art deco)".
 - **Richmond Hill has its fans.** The sign covered its top right corner, so its centre line is set by
-  hand (`SIGN_MID`), and a corner with one short edge may take most of that edge (`societyFrame()`).
+  hand (`SIGN_MID`). Its bottom edge is 30 units long, which is what caps every fan at 25.
 
-The Town Planner's Borough cells wear the same colours (`.b-mn` and its siblings), so change both.
+The Town Planner's Borough cells wear the print board's colours (`.b-mn` and its siblings), so change both.
 No paper proof yet: print a strip first. Red men on Manhattan and Rum cubes on Brooklyn are the tight contrasts.
 
 Tried and dropped: **black marble water with gold veins** (the veins read as cracks, or as the shipping

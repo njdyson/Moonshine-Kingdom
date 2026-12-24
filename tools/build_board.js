@@ -108,13 +108,12 @@ for (const t of (STYLE_ARG || LOOK).split(',').filter(Boolean)) {
 }
 // Colour comes from saturation more than lightness, so the mobs' amber, red, blue and green, and
 // the two barrel cubes, keep their contrast on it. Rum's brown on Brooklyn is the tight one. The
-// jewel land is the brighter and flatter of the two (Nick, 2026-12-24: one even colour a Borough,
-// on the brighter end, since it will print duller): its middles are 1.2 times the first draft's
-// lightness, and its edges fall off less.
+// jewel land is one even colour a Borough, dark and gritty on a screen (Nick, 2026-12-24, who found
+// a brighter one too bright); PRINT_LIFT, below, is what keeps it from printing too dark.
 // Each palette: the Boroughs' [middle, edge], the water's [middle, edge], New Jersey.
 const PALETTES = {
   velvet: { MN: ['#5e2530', '#2e1016'], BX: ['#20483a', '#0d241b'], QN: ['#422d58', '#1f132f'], BK: ['#573d1e', '#2b1c0c'], SI: ['#23494c', '#0c2427'], sea: ['#090e14', '#090e14'], offboard: '#1b1714' },
-  jewel: { MN: ['#862335', '#5e1825'], BX: ['#145c46', '#0e4131'], QN: ['#563083', '#3c225c'], BK: ['#764d14', '#52360e'], SI: ['#17606e', '#10434d'], sea: ['#0a1a2c', '#0a1a2c'], offboard: '#1d1712' },
+  jewel: { MN: ['#631a27', '#46121b'], BX: ['#0f4434', '#0a3024'], QN: ['#402461', '#2c1944'], BK: ['#57390f', '#3d280a'], SI: ['#114751', '#0c3239'], sea: ['#0a1a2c', '#0a1a2c'], offboard: '#1d1712' },
 };
 if (STYLE.palette) {
   const P = PALETTES[STYLE.palette];
@@ -136,8 +135,9 @@ const WARD_HATCH = { band: 13, pitch: 5, line: 1.1, gold: 0.32, shade: 0.18 };
 
 // Print lift: dark tones print darker than they look on a screen (ink spreads on the paper),
 // so the print build lightens the land, the water and New Jersey, and eases the Ward hatching's shade.
+// The screen board is darker than the print one on purpose (Nick, 2026-12-24), so change the two together.
 // A starting point, not a measured profile: judge it from a printed proof strip.
-const PRINT_LIFT = { light: 1.13, sat: 1.1, wardShade: 0.14 };
+const PRINT_LIFT = { light: 1.23, sat: 1.1, wardShade: 0.14 };
 let MODE = 'screen'; // set by buildSvg
 function lift(hex) {
   return MODE === 'print' ? tone(hex, PRINT_LIFT.light, PRINT_LIFT.sat) : hex;
@@ -378,7 +378,7 @@ function cluster(d, opts = {}) {
   // each hanger: [x, the sign's top there, the border straight above it]
   const hangers = (x, yy) => {
     const poly0 = geo.regions[d.id], X = x + sx, Y = yy + sy, PX = x + px, PY = yy + py;
-    return (drop ? [[X + 12, Y], [X + bw - 12, Y]] : [[X + 12, Y], [PX + pw / 2, PY]]).map(([hx, hy]) => {
+    return (drop ? [[X + 12, Y], [X + bw - 12, Y]] : [[X + (HANGER_IN[d.id] || 12), Y], [PX + pw / 2, PY]]).map(([hx, hy]) => {
       let top = -Infinity;
       poly0.forEach((a, i) => {
         const b = poly0[(i + 1) % poly0.length];
@@ -473,6 +473,8 @@ const HANG_LONG = 60, HANG_EASE = 56;
 // Centre lines set by hand. Richmond Hill's sign sits under the middle of its level top, not over the
 // centroid, so it leaves the top right corner to its gold fan (Nick, 2026-12-24).
 const SIGN_MID = { richmond_hill: 788 };
+// How far in from the sign's left end its left hanger sits, where the usual 12 would cross a fan.
+const HANGER_IN = { sugar_hill: 28 };
 function placeSign(d) {
   const p = geo.regions[d.id], framed = d.zone === 'speak' || d.zone === 'hs';
   const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
@@ -699,25 +701,24 @@ function decoFrame(d, p) {
   return s;
 }
 
-// A corner on a short edge: at three tenths of it, a fan is too small to read (Sugar Hill's foot).
 const roomy = c => !STYLE.quiet || c.room >= 40;
 // High Society under STYLE.society: a heavy gold frame and a hairline
-// inside it, and at each corner a fan of solid gold blades.
-const SOCIETY = { outer: 6.5, inner: 10.5, line: 2, fan: 27, least: 18 };
+// inside it, and in its square corners a fan of solid gold blades. Every fan is the same quarter
+// circle in the same gold, and so is the frame (Nick, 2026-12-24: "how uneven they look in size and
+// colour"): a blunt corner opens a fan wider, and the foil turned one pale and the next dark, so a
+// blunt corner goes without and these two take a flat gold.
+const SOCIETY = { outer: 6.5, inner: 10.5, line: 2, fan: 25, gold: '#d2a748' };
+const square = c => Math.abs(c.angle - Math.PI / 2) < 0.03;
 let PLACED = null; // the signs, set by buildSvg: a fan a sign would cover is left out
 function societyFrame(d, q, fits) {
   const o = insetRing(q, SOCIETY.outer), i = insetRing(q, SOCIETY.inner);
   let s = `<path d="${ringPath(o)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="${SOCIETY.line + 1.8}" stroke-linejoin="miter"/>`
-    + `<path d="${ringPath(o)}" fill="none" stroke="${AU.gold}" stroke-width="${SOCIETY.line}" stroke-linejoin="miter"/>`
-    + `<path d="${ringPath(i)}" fill="none" stroke="${AU.line}" stroke-opacity=".6" stroke-width=".7" stroke-linejoin="miter"/>`;
+    + `<path d="${ringPath(o)}" fill="none" stroke="${SOCIETY.gold}" stroke-width="${SOCIETY.line}" stroke-linejoin="miter"/>`
+    + `<path d="${ringPath(i)}" fill="none" stroke="${SOCIETY.gold}" stroke-opacity=".5" stroke-width=".7" stroke-linejoin="miter"/>`;
   const { x, y, c: sign } = PLACED[d.id];
-  // A corner with a short edge has no fan at its other end to leave room for, so its own may take
-  // most of that edge, if that is enough to read (Richmond Hill's bottom right, Nick, 2026-12-24).
-  for (const c of convexCorners(i).filter(fits)) {
-    const r = Math.min(SOCIETY.fan, roomy(c) ? 0.3 * c.room : 0.85 * c.room);
-    if (r < SOCIETY.least) continue;
-    if (rectDist(c.v, [x, y, sign.w, sign.h]) > r * 1.1) s += bladeFan(c, r);
-  }
+  // A fan needs the length of its own two edges and a clear floor: the sign must not touch it.
+  for (const c of convexCorners(i).filter(fits).filter(square))
+    if (c.room >= SOCIETY.fan * 1.15 && rectDist(c.v, [x, y, sign.w, sign.h]) > SOCIETY.fan * 1.1) s += bladeFan(c, SOCIETY.fan);
   return s;
 }
 function bladeFan({ v, u1, u2, angle }, r) {
@@ -729,8 +730,8 @@ function bladeFan({ v, u1, u2, angle }, r) {
     d += `M${pt(t0, r * 0.34)} L${pt(t0, r * 0.82)} L${pt(m, r)} L${pt(t1, r * 0.82)} L${pt(t1, r * 0.34)} Z `;
   }
   const arc = rr => `M${pt(0, rr)} A${f(rr)} ${f(rr)} 0 0 ${turn > 0 ? 1 : 0} ${pt(1, rr)} `;
-  return `<path d="${d}" fill="${AU.gold}"/>`
-    + `<path d="${arc(r * 0.24)}${arc(r * 1.1)}" fill="none" stroke="${AU.gold}" stroke-width=".9"/>`;
+  return `<path d="${d}" fill="${SOCIETY.gold}"/>`
+    + `<path d="${arc(r * 0.24)}${arc(r * 1.1)}" fill="none" stroke="${SOCIETY.gold}" stroke-width=".9"/>`;
 }
 
 function borders() {

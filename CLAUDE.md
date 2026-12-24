@@ -1580,8 +1580,8 @@ checks the connection graph against a copy of `board-geometry.json`. Redraw the 
 mk-online needs the same update again (`mk-online-board-handoff.md`).
 
 Since 2026-12-24 (Nick): every District but Jamaica is **100 to 108 cm²** (87 to 121 before; Jamaica keeps
-the Rockaways), with the connections unchanged, and the board wears the **jewel look**: one even, bright
-colour a Borough, gold graded like foil, gold Deco waves on navy water, and gilt name plates, heavy
+the Rockaways), with the connections unchanged, and the board wears the **jewel look**: one even, deep
+colour a Borough (darker on a screen than in the print file, on purpose), gold graded like foil, gold Deco waves on navy water, and gilt name plates, heavy
 frames and corner fans on the High Society Venues. New Jersey stays plain. Don't light one type of
 District brighter than its neighbours. `board-handoff.md` (*The jewel look*) has the switches and what was cut.
 
