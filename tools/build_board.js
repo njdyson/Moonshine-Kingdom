@@ -136,8 +136,9 @@ const WARD_HATCH = { band: 13, pitch: 5, line: 1.1, gold: 0.32, shade: 0.18 };
 // Print lift: dark tones print darker than they look on a screen (ink spreads on the paper),
 // so the print build lightens the land, the water and New Jersey, and eases the Ward hatching's shade.
 // The screen board is darker than the print one on purpose (Nick, 2026-12-24), so change the two together.
-// A starting point, not a measured profile: judge it from a printed proof strip.
-const PRINT_LIFT = { light: 1.23, sat: 1.1, wardShade: 0.14 };
+// Set by simulating a coated European press (FOGRA39; board-handoff.md, Print lift), since Nick
+// can't print a strip first: 1.23 came out paler there than the board he had called too bright.
+const PRINT_LIFT = { light: 1.14, sat: 1.1, wardShade: 0.14 };
 let MODE = 'screen'; // set by buildSvg
 function lift(hex) {
   return MODE === 'print' ? tone(hex, PRINT_LIFT.light, PRINT_LIFT.sat) : hex;
@@ -1293,9 +1294,9 @@ function defs(fontCss, mode) {
 // corner, a finer, flatter skin stitched in. The screen presets drop the pebbles.
 const LEATHER = {
   print: {
-    board: { pebbles: { field: 'pebbleField', blur: 0.85, amount: 0.55, under: 0.37 }, micro: [0.9, 0.03], wrinkle: [0.016, 0.6], relief: 2.9, depth: 0.42, sheen: 0.12, dye: 0.3 },
+    board: { pebbles: { field: 'pebbleField', blur: 0.85, amount: 0.5, under: 0.4 }, micro: [0.9, 0.03], wrinkle: [0.016, 0.6], relief: 2.1, depth: 0.28, sheen: 0.06, dye: 0.3 },
     water: { micro: [1.1, 0.02], wrinkle: [0.012, 0.8], relief: 1.6, depth: 0.32, sheen: 0.14, dye: 0.25 },
-    fine: { pebbles: { field: 'pebbleFieldFine', blur: 0.45, amount: 0.6, under: 0.6 }, micro: [1.6, 0.03], wrinkle: [0.03, 0.2], relief: 2.3, depth: 0.4, sheen: 0.08, dye: 0.12 },
+    fine: { pebbles: { field: 'pebbleFieldFine', blur: 0.45, amount: 0.6, under: 0.6 }, micro: [1.6, 0.03], wrinkle: [0.03, 0.2], relief: 1.8, depth: 0.3, sheen: 0.05, dye: 0.12 },
   },
   screen: {
     board: { pebbles: { field: 'pebbleField', blur: 0.85, amount: 0.25, under: 0.6 }, wrinkle: [0.012, 1], relief: 2.3, depth: 0.35, sheen: 0.05, dye: 0.25 },
@@ -1569,6 +1570,20 @@ async function render(browser, outputs) {
   }
 }
 
+// Chromium's PDF doesn't say which part of the page is bleed, and a printer may take the whole page for
+// the board. So its page object is rewritten with the trim and bleed boxes, as an update added to the
+// file's end. size and bleed in points. Chromium rounds the page up to a whole pixel and lays the board at
+// its top left, and a PDF measures from the bottom, so top is the page's own height.
+function markTrim(file, size, bleed) {
+  const pdf = fs.readFileSync(file), text = pdf.toString('latin1');
+  const page = text.match(/\n(\d+) 0 obj\n(<<\/Type \/Page\n[\s\S]*?)>>\nendobj/), trailer = text.match(/trailer\n<<([\s\S]*?)>>\nstartxref\n(\d+)/);
+  if (!page || !trailer) throw new Error("The PDF isn't laid out as markTrim expects, so its trim box is missing");
+  const top = +page[2].match(/\/MediaBox \[0 0 \S+ (\S+)\]/)[1];
+  const box = (name, m) => `/${name} [${[m, top - size + m, size - m, top - m].map(v => v.toFixed(3)).join(' ')}]\n`;
+  const obj = `${page[1]} 0 obj\n${page[2]}\n${box('BleedBox', 0)}${box('TrimBox', bleed)}>>\nendobj\n`, at = pdf.length + 1, xref = at + obj.length;
+  const tail = `xref\n${page[1]} 1\n${String(at).padStart(10, '0')} 00000 n \ntrailer\n<<${trailer[1]}\n/Prev ${trailer[2]}>>\nstartxref\n${xref}\n%%EOF\n`;
+  fs.appendFileSync(file, Buffer.from('\n' + obj + tail, 'latin1'));
+}
 // The print PDF: one 24in page holding the 300dpi render as a JPEG. Printing the SVG
 // straight to PDF would rasterise its filters at the browser's own, lower resolution.
 async function printPdf(browser, svg) {
@@ -1581,6 +1596,7 @@ async function printPdf(browser, svg) {
   await page.goto('file://' + html);
   await page.evaluate(() => document.images[0].decode());
   await page.pdf({ path: OUT.printPdf, width: `${inch}in`, height: `${inch}in`, printBackground: true, pageRanges: '1' });
+  markTrim(OUT.printPdf, inch * 72, BLEED * BOARD_IN * 72 / 1080);
   await page.close();
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('wrote', path.relative(ROOT, OUT.printPdf));

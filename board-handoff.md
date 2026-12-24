@@ -673,7 +673,7 @@ What Nick decided:
   He asked for the brighter end ("as they will print more dull"), saw it, and found it too bright: "tone
   it down a bit, and make the screen version darker still (I like the gritty look, just need to make sure
   it doesn't print too dark)". So the palette is the screen's, and `PRINT_LIFT` brings the print file
-  back up. Judge the lift from a proof strip, never from the print preview on a screen.
+  back up. See Print lift for how the lift was set.
 - **Every corner fan is the same**: one size, one quarter circle, one flat gold, in square corners only.
   A fan in Sugar Hill's blunt corner opened wider than its neighbours, and the foil turned one pale and the
   next dark ("how uneven they look in size and colour"). A corner needs clear edges and no sign over it.
@@ -686,7 +686,7 @@ What Nick decided:
 
 mk-online serves this board since the same day (04ea7ac, its PR #104).
 The Town Planner's Borough cells wear the print board's colours (`.b-mn` and its siblings), so change both.
-No paper proof yet: print a strip first. Red men on Manhattan and Rum cubes on Brooklyn are the tight contrasts.
+No paper proof yet. Red men on Manhattan and Rum cubes on Brooklyn are the tight contrasts.
 
 Tried and dropped: **black marble water with gold veins** (the veins read as cracks, or as the shipping
 lanes Nick cut); a yellow lamp over High Society (it greyed the colours); a reeded frame band (it read
@@ -737,7 +737,8 @@ as a ruler); small fans in short corners.
   sizes go through the `MM` constant.
 - **Bleed** (since 2026-09-29): the print master SVG, its 300dpi PNG and the PDF carry the
   frame's black **6 units (3.4 mm) past the trim** on every side (`BLEED`): the PNG is 7280 px
-  and the PDF page 616.4 mm square, for a 609.6 mm board. Coordinates are unchanged (0 to 1080
+  and the PDF page 616.4 mm square, for a 609.6 mm board. The PDF's trim and bleed boxes say so since
+  2026-12-24 (`markTrim()`). Coordinates are unchanged (0 to 1080
   is the trim); the screen build and both previews stop at the trim. 3 mm is the usual minimum
   for flat printing; a wrapped board (a printed sheet folded over greyboard) needs a wrap
   margin set by the manufacturer's own template, which wins over this. **Safe margin:**
@@ -747,11 +748,15 @@ as a ruler); small fans in short corners.
   Staten Island in to 12 mm was tried and put back (Nick: too tight to the land). On a wrapped
   board, the HEAT plate and the gold edge, at about 4 mm, are the parts at risk.
 - **Print lift** (`PRINT_LIFT`, 2026-09-29): dark tones print darker than on screen (ink spreads
-  on the paper), so the print build alone lifts the land, water and New Jersey (lightness x1.13,
-  saturation x1.1) and eases the shade under the Ward hatching (18% to 14%). The screen build is untouched. A
-  starting point, not a measured profile: print a proof strip (Queens, Brooklyn, a Ward, the
-  water) on the real stock before the full board, and tune from that. The leather is shading
-  only (no displacement), so it never moves a line.
+  on the paper), so the print build alone lifts the land, water and New Jersey (lightness x1.14,
+  saturation x1.1) and eases the shade under the Ward hatching (18% to 14%). The screen build is untouched.
+  Nick sends the file straight to a board printer in Germany with no strip first (2026-12-24), so the lift and
+  the leather were set by simulating a coated European press (the FOGRA39 profile in Debian's `colord-data`,
+  relative colorimetric with black point compensation). Average lightness of the five Boroughs' floors and the
+  water (L*, 0 black to 100 white): the screen board 19.8, the board Nick called too bright 26.3; on the press,
+  27.2 at x1.14 and 28.7 at x1.23. A press's black is itself about L* 16, so dark tones come out paler and flatter
+  there, not blacker; dim light over the table is what darkens them, and the lift is for that. Uncoated paper would
+  print far paler (37.9). Total ink peaks at 300%. The leather is shading only (no displacement), so it never moves a line.
 - **Heat Track sockets are the Ledger's**: 39 mm casino chips, 2 mm apart, in a tray padded
   6 mm (`css/ledger-board.css`, the poker-chip build). If the Ledger's socket changes,
   `heatTrack()` changes with it. Five sockets need 381 units, so the Heat Track sits in a
@@ -977,7 +982,9 @@ keeps them on a re-trace.
   about 2.5 mm. Until 2026-10-07 the grain was crease patterns multiplied, which at print scale
   read as stucco or hammered metal rather than hide. The relief was set by eye at 300dpi and
   kept on the gentle side (Nick, 2026-09-29: better to under-do it than overdo it, until a
-  proof says otherwise); `LEATHER.print.board.relief` is the dial. **The water is smooth
+  proof says otherwise). He found it still too strong on 2026-12-24, so the grain's contrast came down by about
+  half (`relief` 2.9 to 2.1, `depth` 0.42 to 0.28, `sheen` 0.12 to 0.06). `LEATHER.print.board` holds the dials.
+  Keep the pebbles' `amount` above the wrinkles' `under`: below it the pebbles go and a mottle is left. **The water is smooth
   calf** (`LEATHER.print.water`, 2026-10-07): no pebbles, a little more sheen, so the pebbled
   land reads as panels inlaid in it, and the land casts a soft shadow onto it from the upper
   left, where the leather's light comes from (`landShadow()`). The Heat corner is a
@@ -992,7 +999,7 @@ keeps them on a re-trace.
   (Nick, 2026-10-07: he wanted the leather on screen too, just not overpowering). From
   2026-09-29 it had dropped them, keeping only wrinkles and dye, because the crease grain of
   the time turned to noise at screen size. The screen presets take the same tile at under
-  half the print's share of the height (`amount` 0.25 against 0.55) and a gentler relief,
+  half the print's share of the height (`amount` 0.25 against 0.5) and a gentler relief,
   since the screen JPEG is rendered at 2x, where the same relief reads about three times as
   strong as at 300dpi, and they keep the water smooth calf. mk-online draws the SVG live, at
   whatever scale its window gives it; if the grain looks noisy there, the dial is
