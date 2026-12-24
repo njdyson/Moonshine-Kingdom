@@ -391,7 +391,7 @@ Brooklyn and Queens' larger ones (Astoria, Brownsville, Jamaica, Richmond Hill, 
 Hook, Flushing) at 106 to 109. Closing it further means shrinking those more, and
 the levers left (Jamaica Bay, a higher south shore) are the ones that read as dead water.
 
-### Evening out again, on 22 Districts (2026-12-24, draft awaiting Nick's pick)
+### Evening out again, on 22 Districts (2026-12-24)
 
 Nick: "I want to even up the district sizes as much as poss. Eg the Manhattan districts look
 generally bigger than the Bronx ones ... I don't mind Jamaica being bigger as the exception
@@ -437,9 +437,7 @@ What stops it getting closer: Red Hook / Brownsville and Canarsie / Brownsville 
 minimum border; the Bronx is boxed in by the frame and its name; the Heat corner fixes the Hudson; and
 West Side and Sugar Hill can't narrow without losing their signs.
 
-If Nick takes it: run `--print` (the committed print PDF still shows the old map), and mk-online needs
-its click areas, piece spots, sockets and board snapshot regenerated (`mk-online-board-handoff.md`).
-Proofs: `/mnt/project-files/board-proofs/even-luxury-2026-12-24/`.
+Nick: "The district sizes are much better." Proofs: `/mnt/project-files/board-proofs/even-luxury-2026-12-24/`.
 
 ### The Borough names
 
@@ -642,34 +640,45 @@ sizes). Nick floated the Federal Crackdown Tracker for that strip; not taken.
   so it sits on a small gold shield, and **Staten Island has none**: no Squad patrols it. It
   was a gold square on all five Boroughs, 1 to 5.
 
-### Style switches (2026-12-24, draft awaiting Nick's pick)
+### The jewel look, and the style switches (2026-12-24)
 
-Nick: "I want it to feel stunning and luxury." `build_board.js` carries two draft looks behind
-switches. **Every switch is off**, so the committed board keeps today's look.
+Nick: "I want it to feel stunning and luxury." The board's look is `LOOK` in `build_board.js`,
+**jewel-box**, picked by Nick from two drafts and then trimmed with him the same day. It lives behind
+switches, so another can be proofed without touching the committed board:
 
 ```
-node tools/build_board.js --style=black-tie --out=/tmp/proof     # writes black-tie.svg and .jpg there only
-node tools/build_board.js --style=jewel-box --out=/tmp/proof
-node tools/build_board.js --style=jewel-box,sunrise=0,water=echo --out=/tmp/proof   # change one switch
+node tools/build_board.js --style=jewel-box,water=echo --out=/tmp/proof   # change one switch
+node tools/build_board.js --style=black-tie --out=/tmp/proof     # the restrained draft
+node tools/build_board.js --style=plain --out=/tmp/proof         # the muted board before 2026-12-24
 ```
 
-`--mode=print` draws the print colours and `--scale=N` a larger JPEG. To adopt a look, copy its line
-from `STYLES` into `STYLE_OFF` and build as usual.
+`--mode=print` draws the print colours and `--scale=N` a larger JPEG.
 
-| Switch | What it does | Black Tie | Jewel Box |
+| Switch | What it does | black-tie | jewel-box (the board) |
 | --- | --- | --- | --- |
-| `palette` | The land's, water's and New Jersey's colours. Richer by saturation, not lightness, so pieces keep their contrast | velvet | jewel |
+| `palette` | The land's, water's and New Jersey's colours | velvet | jewel |
 | `foil` | Gold linework graded like foil under a lamp | on | on |
-| `water` | `echo`: hairlines repeating the coast, as on an engraved chart. `waves`: Deco scallops, fading out under every name | echo | waves |
+| `water` | `waves`: gold Deco scallops, fading out under every name. `echo`: hairlines repeating the coast. `depth`: smooth, paler over the shallows. `tone`: the scallops in blue alone | echo | waves |
 | `quiet` | Docks', Wards' and Speakeasies' edges step back; corners too small for a fan go without | on | on |
-| `society` | High Society: a heavy gold frame, solid-bladed fans, and the Borough's own colour lit brighter | on | on |
+| `society` | High Society: a heavy gold frame and solid-bladed fans | on | on |
 | `nameplates` | High Society's signs are gilt plates with the name cut in | | on |
 | `tramlines` | The frame's stitching becomes a second gold line | | on |
-| `sunrise` | A Deco sun on New Jersey's shore, broad tonal rays, and the title at 130 wide (110) | | on |
+| `title` | NEW YORK's width | 110 | 130 |
+| `sunrise` | A Deco sun on New Jersey's shore (`sun`), or with broad tonal rays (1) | | |
 
-Things Nick might not like: the sun's rays are a pattern on New Jersey, whose hatching he cut; the lit
-High Society floors are a brightness shift by type (he cut a colour shift). Each is one switch. Red men on Manhattan and
-Rum cubes on Brooklyn have a little less contrast than today. Neither look has had a paper proof.
+What Nick decided:
+
+- **One even colour a Borough, on the brighter end** ("as they will print more dull"). High Society
+  floors were lit brighter in the first draft; that is gone, and every District took about that
+  brightness instead, with less fall-off to the edges. The gold plates, frames and fans mark High Society.
+- **New Jersey is plain.** The sun and its rays were in the first draft and he cut them.
+- **The gold waves stay.** He doubted them, saw the three calmer waters above, and came back:
+  "it's more obviously a water and growing on me (looks art deco)".
+- **Richmond Hill has its fans.** The sign covered its top right corner, so its centre line is set by
+  hand (`SIGN_MID`), and a corner with one short edge may take most of that edge (`societyFrame()`).
+
+The Town Planner's Borough cells wear the same colours (`.b-mn` and its siblings), so change both.
+No paper proof yet: print a strip first. Red men on Manhattan and Rum cubes on Brooklyn are the tight contrasts.
 
 Tried and dropped: **black marble water with gold veins** (the veins read as cracks, or as the shipping
 lanes Nick cut); a yellow lamp over High Society (it greyed the colours); a reeded frame band (it read
@@ -868,7 +877,7 @@ keeps them on a re-trace.
   boiler both ways: every numeral, 2 to 12, now sits within 0.4 units (under 0.1 mm on the
   board) of the boiler's centre, measured off the rendered tokens. The plate and its drawn bounds (`BOX`) are unchanged, so no
   sign moved.
-- **Muted Borough tones.** Mob colours aren't set and the Squads are blue, so the land stays
+- **Muted Borough tones** (until 2026-12-24, when the jewel look replaced them; see The jewel look). Mob colours aren't set and the Squads are blue, so the land stays
   quiet. Brooklyn moved from red to bronze to part it from Manhattan. Queens moved from a blue
   violet (`#3f3a57`) to a warmer violet (`#4a3857`), because the old one sat too close to the
   water (Nick, 2026-09-29); a dusty mauve (`#4f3a52`) was tried and leaned towards Manhattan.

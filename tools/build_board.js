@@ -86,7 +86,7 @@ const STYLE_OFF = {
   foil: 0, // the gold linework graded like foil under a lamp, not one flat gold
   water: '', // 'echo': an engraved chart's shorelines; 'depth': smooth, paler over the shallows; 'tone': scallops in blue alone; 'waves': gold scallops
   quiet: 0, // the Docks', Wards' and Speakeasies' marks step back, and corners too small for a fan go without
-  society: 0, // High Society: a heavier gold frame, larger solid fans and a low lamp over the floor
+  society: 0, // High Society: a heavier gold frame, larger solid fans (its floor is the Borough's own colour: Nick cut a brighter one, 2026-12-24)
   nameplates: 0, // High Society's signs are gilt plates with the name cut in, like HEAT
   tramlines: 0, // the frame's stitching becomes a second gold line, and its corners' fans solid blades
   sunrise: 0, // New Jersey: 'sun', a Deco sun on the Hudson shore; 1, with its rays the width of the ground
@@ -95,7 +95,7 @@ const STYLE_OFF = {
 const STYLES = {
   'plain': {},
   'black-tie': { palette: 'velvet', foil: 1, water: 'echo', quiet: 1, society: 1 },
-  'jewel-box': { palette: 'jewel', foil: 1, water: 'echo', quiet: 1, society: 1, nameplates: 1, tramlines: 1, title: 130 },
+  'jewel-box': { palette: 'jewel', foil: 1, water: 'waves', quiet: 1, society: 1, nameplates: 1, tramlines: 1, title: 130 },
 };
 const LOOK = 'jewel-box';
 const STYLE_ARG = arg('style') || process.env.BOARD_STYLE || '';
@@ -106,13 +106,15 @@ for (const t of (STYLE_ARG || LOOK).split(',').filter(Boolean)) {
   if (v !== undefined && !(k in STYLE_OFF)) throw new Error(`No style switch called ${k}: ${Object.keys(STYLE_OFF).join(', ')}`);
   Object.assign(STYLE, v === undefined ? STYLES[k] : { [k]: /^\d*$/.test(v) ? +v : v });
 }
-// The styled land stays dark in the middle, about as dark as today's or darker: colour comes from
-// saturation, not lightness, so the mobs' amber, red, blue and green, and the two barrel cubes,
-// keep their contrast on it. Rum's brown on Brooklyn is the tight one.
+// Colour comes from saturation more than lightness, so the mobs' amber, red, blue and green, and
+// the two barrel cubes, keep their contrast on it. Rum's brown on Brooklyn is the tight one. The
+// jewel land is the brighter and flatter of the two (Nick, 2026-12-24: one even colour a Borough,
+// on the brighter end, since it will print duller): its middles are 1.2 times the first draft's
+// lightness, and its edges fall off less.
 // Each palette: the Boroughs' [middle, edge], the water's [middle, edge], New Jersey.
 const PALETTES = {
   velvet: { MN: ['#5e2530', '#2e1016'], BX: ['#20483a', '#0d241b'], QN: ['#422d58', '#1f132f'], BK: ['#573d1e', '#2b1c0c'], SI: ['#23494c', '#0c2427'], sea: ['#090e14', '#090e14'], offboard: '#1b1714' },
-  jewel: { MN: ['#701d2c', '#360a14'], BX: ['#114d3a', '#06281d'], QN: ['#48286d', '#210f36'], BK: ['#624011', '#321e06'], SI: ['#13505c', '#06282f'], sea: ['#0a1a2c', '#0a1a2c'], offboard: '#1d1712' },
+  jewel: { MN: ['#862335', '#5e1825'], BX: ['#145c46', '#0e4131'], QN: ['#563083', '#3c225c'], BK: ['#764d14', '#52360e'], SI: ['#17606e', '#10434d'], sea: ['#0a1a2c', '#0a1a2c'], offboard: '#1d1712' },
 };
 if (STYLE.palette) {
   const P = PALETTES[STYLE.palette];
@@ -151,7 +153,7 @@ function tone(hex, light, sat) { // lightness and saturation, scaled
   const [r1, g1, b1] = hh < 1 ? [c, x, 0] : hh < 2 ? [x, c, 0] : hh < 3 ? [0, c, x] : hh < 4 ? [0, x, c] : hh < 5 ? [x, 0, c] : [c, 0, x];
   return '#' + [r1, g1, b1].map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
 }
-const fillId = d => `fill-${d.boro}${STYLE.society && d.zone === 'hs' ? '-hs' : ''}`;
+const fillId = d => `fill-${d.boro}`;
 
 // ---------------------------------------------------------------- roster
 // setup: the Town Planner's Setup column (kept for parity; the board doesn't draw it).
@@ -699,9 +701,9 @@ function decoFrame(d, p) {
 
 // A corner on a short edge: at three tenths of it, a fan is too small to read (Sugar Hill's foot).
 const roomy = c => !STYLE.quiet || c.room >= 40;
-// High Society under STYLE.society: a lit floor (its own colour, brighter in the middle), a heavy gold frame and a hairline
+// High Society under STYLE.society: a heavy gold frame and a hairline
 // inside it, and at each corner a fan of solid gold blades.
-const SOCIETY = { outer: 6.5, inner: 10.5, line: 2, fan: 27, least: 18, glow: 1.2 };
+const SOCIETY = { outer: 6.5, inner: 10.5, line: 2, fan: 27, least: 18 };
 let PLACED = null; // the signs, set by buildSvg: a fan a sign would cover is left out
 function societyFrame(d, q, fits) {
   const o = insetRing(q, SOCIETY.outer), i = insetRing(q, SOCIETY.inner);
@@ -1239,8 +1241,6 @@ function defs(fontCss, mode) {
       + foil('foilLine', [[0, '#8f6a24'], [0.34, '#b98f33'], [0.51, '#e2c06a'], [0.68, '#b98f33'], [1, '#8f6a24']])
       + foil('foilBright', [[0, '#d9b04c'], [0.51, '#fff0c2'], [1, '#d9b04c']]);
   }
-  if (STYLE.society) for (const [k, b] of Object.entries(BOROUGHS))
-    s += `<radialGradient id="fill-${k}-hs" cx=".5" cy=".55" r=".72"><stop offset="0" stop-color="${tone(lift(b.fill[0]), SOCIETY.glow, 1)}"/><stop offset=".5" stop-color="${lift(b.fill[0])}"/><stop offset="1" stop-color="${lift(b.fill[1])}"/></radialGradient>`;
   if (STYLE.nameplates) s += `<linearGradient id="namePlate" x1="0" y1="0" x2="1" y2=".55"><stop offset="0" stop-color="#b98b33"/><stop offset=".3" stop-color="#f3dc95"/><stop offset=".5" stop-color="#d6ab4b"/><stop offset=".75" stop-color="#c0933a"/><stop offset="1" stop-color="#e6c877"/></linearGradient>`;
   s += waterDefs();
   // The Heat Track's metals and lacquer.
