@@ -684,6 +684,7 @@ What Nick decided:
 - **Richmond Hill has its fans.** The sign covered its top right corner, so its centre line is set by
   hand (`SIGN_MID`). Its bottom edge is 30 units long, which is what caps every fan at 25.
 
+mk-online serves this board since the same day (04ea7ac, its PR #104).
 The Town Planner's Borough cells wear the print board's colours (`.b-mn` and its siblings), so change both.
 No paper proof yet: print a strip first. Red men on Manhattan and Rum cubes on Brooklyn are the tight contrasts.
 
