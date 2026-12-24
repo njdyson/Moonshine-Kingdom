@@ -468,6 +468,9 @@ const SIGN_CENTRE = 2;
 // Side's on 85. Now a long one trades some centring for height (2026-12-24); no sign on
 // hangers under HANG_LONG moves.
 const HANG_LONG = 60, HANG_EASE = 56;
+// Centre lines set by hand. Richmond Hill's sign sits under the middle of its level top, not over the
+// centroid, so it leaves the top right corner to its gold fan (Nick, 2026-12-24).
+const SIGN_MID = { richmond_hill: 788 };
 function placeSign(d) {
   const p = geo.regions[d.id], framed = d.zone === 'speak' || d.zone === 'hs';
   const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
@@ -477,7 +480,7 @@ function placeSign(d) {
   const clip = p.map(([x, y]) => [Math.min(Math.max(x, FRAME_IN), 1080 - FRAME_IN), y]);
   let A = 0, CX = 0;
   clip.forEach((a, i) => { const b = clip[(i + 1) % clip.length], k = a[0] * b[1] - b[0] * a[1]; A += k; CX += (a[0] + b[0]) * k; });
-  const mid = CX / (3 * A);
+  const mid = SIGN_MID[d.id] || CX / (3 * A);
   // Every shape is tried, clear of the keylines where it can be (a narrow District lets
   // it closer), at every height, and the one whose hangers and distance off the centre
   // line, with its cost, come out least wins.
@@ -694,11 +697,11 @@ function decoFrame(d, p) {
   return s;
 }
 
-// A corner on a short edge draws a fan too small to read (Sugar Hill's and Richmond Hill's feet).
+// A corner on a short edge: at three tenths of it, a fan is too small to read (Sugar Hill's foot).
 const roomy = c => !STYLE.quiet || c.room >= 40;
 // High Society under STYLE.society: a lit floor (its own colour, brighter in the middle), a heavy gold frame and a hairline
 // inside it, and at each corner a fan of solid gold blades.
-const SOCIETY = { outer: 6.5, inner: 10.5, line: 2, fan: 27, glow: 1.2 };
+const SOCIETY = { outer: 6.5, inner: 10.5, line: 2, fan: 27, least: 18, glow: 1.2 };
 let PLACED = null; // the signs, set by buildSvg: a fan a sign would cover is left out
 function societyFrame(d, q, fits) {
   const o = insetRing(q, SOCIETY.outer), i = insetRing(q, SOCIETY.inner);
@@ -706,8 +709,11 @@ function societyFrame(d, q, fits) {
     + `<path d="${ringPath(o)}" fill="none" stroke="${AU.gold}" stroke-width="${SOCIETY.line}" stroke-linejoin="miter"/>`
     + `<path d="${ringPath(i)}" fill="none" stroke="${AU.line}" stroke-opacity=".6" stroke-width=".7" stroke-linejoin="miter"/>`;
   const { x, y, c: sign } = PLACED[d.id];
-  for (const c of convexCorners(i).filter(fits).filter(roomy)) {
-    const r = Math.min(SOCIETY.fan, 0.3 * c.room);
+  // A corner with a short edge has no fan at its other end to leave room for, so its own may take
+  // most of that edge, if that is enough to read (Richmond Hill's bottom right, Nick, 2026-12-24).
+  for (const c of convexCorners(i).filter(fits)) {
+    const r = Math.min(SOCIETY.fan, roomy(c) ? 0.3 * c.room : 0.85 * c.room);
+    if (r < SOCIETY.least) continue;
     if (rectDist(c.v, [x, y, sign.w, sign.h]) > r * 1.1) s += bladeFan(c, r);
   }
   return s;
