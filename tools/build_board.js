@@ -90,6 +90,7 @@ const STYLE_OFF = {
   nameplates: 0, // High Society's signs are gilt plates with the name cut in, like HEAT
   tramlines: 0, // the frame's stitching becomes a second gold line, and its corners' fans solid blades
   sunrise: 0, // New Jersey: 'sun', a Deco sun on the Hudson shore; 1, with its rays the width of the ground
+  brass: 0, // the gold aged to old brass: 1, or a lightness in percent
   title: 110, // NEW YORK's width
 };
 const STYLES = {
@@ -114,6 +115,9 @@ for (const t of (STYLE_ARG || LOOK).split(',').filter(Boolean)) {
 const PALETTES = {
   velvet: { MN: ['#5e2530', '#2e1016'], BX: ['#20483a', '#0d241b'], QN: ['#422d58', '#1f132f'], BK: ['#573d1e', '#2b1c0c'], SI: ['#23494c', '#0c2427'], sea: ['#090e14', '#090e14'], offboard: '#1b1714' },
   jewel: { MN: ['#631a27', '#46121b'], BX: ['#0f4434', '#0a3024'], QN: ['#402461', '#2c1944'], BK: ['#57390f', '#3d280a'], SI: ['#114751', '#0c3239'], sea: ['#0a1a2c', '#0a1a2c'], offboard: '#1d1712' },
+  smoke: { MN: ['#4b1720', '#2f0e14'], BX: ['#12362b', '#0a221b'], QN: ['#30203f', '#1d1327'], BK: ['#43301a', '#2a1e10'], SI: ['#17373e', '#0e2328'], sea: ['#07111b', '#07111b'], offboard: '#15110e' },
+  tobacco: { MN: ['#45171a', '#240b0d'], BX: ['#1f3425', '#101c14'], QN: ['#35223a', '#1b111e'], BK: ['#47341b', '#251a0d'], SI: ['#213237', '#11191c'], sea: ['#0a0d11', '#0a0d11'], offboard: '#15110d' },
+  midnight: { MN: ['#350f14', '#1e080b'], BX: ['#0d261d', '#071610'], QN: ['#22172e', '#130d1a'], BK: ['#30210f', '#1b1308'], SI: ['#10272c', '#09171a'], sea: ['#05090e', '#05090e'], offboard: '#100d0a' },
 };
 if (STYLE.palette) {
   const P = PALETTES[STYLE.palette];
@@ -1268,7 +1272,7 @@ function defs(fontCss, mode) {
   s += `<linearGradient id="heatLip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${GILT[2]}"/><stop offset=".5" stop-color="${GILT[1]}"/><stop offset="1" stop-color="${GILT[0]}"/></linearGradient>`;
   s += `<linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.panelA}"/><stop offset="1" stop-color="${C.panelB}"/></linearGradient>`;
   s += `<radialGradient id="sea" cx=".55" cy=".5" r=".75"><stop offset="0" stop-color="${lift(C.sea[0])}"/><stop offset="1" stop-color="${lift(C.sea[1])}"/></radialGradient>`;
-  s += `<filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="4.5"/></filter>`;
+  s += `<filter id="soft" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="4.5"/></filter>`;
   const H = WARD_HATCH, shade = MODE === 'print' ? PRINT_LIFT.wardShade : H.shade;
   s += `<pattern id="precinctHatch" patternUnits="userSpaceOnUse" width="${PRECINCT_MARK.pitch}" height="${PRECINCT_MARK.pitch}" patternTransform="rotate(-45)"><path d="M0 0 V${PRECINCT_MARK.pitch}" stroke="${PRECINCT_MARK.blue}" stroke-opacity="${PRECINCT_MARK.hatch}" stroke-width="${PRECINCT_MARK.line}"/></pattern>`;
   s += `<pattern id="wardHatch" patternUnits="userSpaceOnUse" width="${H.pitch}" height="${H.pitch}" patternTransform="rotate(45)"><rect width="${H.pitch}" height="${H.pitch}" fill="#000" fill-opacity="${shade}"/><path d="M0 0 V${H.pitch}" stroke="${C.goldLine}" stroke-opacity="${STYLE.quiet ? 0.22 : H.gold}" stroke-width="${STYLE.quiet ? 0.8 : H.line}"/></pattern>`;
@@ -1470,7 +1474,23 @@ function allText() {
 // of the board (the land, once the water had a layer of its own) it rendered the pebbles
 // soft at preview scale, though not at 300dpi.
 const hide = (id, filter, content) => `<g id="${id}" filter="url(#${filter})"><rect width="1080" height="1080" fill="none"/>${content}</g>`;
-function buildSvg(fontCss, mode, placed) {
+// Aged brass: every gold in the drawing, darker and greyer. A colour counts as gold by its hue
+// (easing out towards the Raid's copper and the Rum cube's brown); the lettering's cream and the
+// Pressure gauge's lamps are left alone.
+const NOT_GOLD = new Set([C.ink, C.body, '#f5e9d9', '#e3c04f']);
+function ageGold(svg) {
+  const k = STYLE.brass === 1 ? 0.84 : STYLE.brass / 100;
+  return svg.replace(/#[0-9a-f]{6}(?=["'])/g, hex => {
+    if (NOT_GOLD.has(hex)) return hex;
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255), d = r - b, l = (r + b) / 2;
+    if (!(r >= g && g > b) || l < 0.24 || d / (1 - Math.abs(2 * l - 1)) < 0.3) return hex;
+    const w = Math.max(0, Math.min(1, (60 * (g - b) / d - 26) / 10)); // the hue, 26 to 36 degrees
+    const g2 = Math.round(255 * (g - 0.09 * d * w)).toString(16).padStart(2, '0'); // a few degrees warmer, or it greys to khaki
+    return tone(hex.slice(0, 3) + g2 + hex.slice(5), 1 - (1 - k) * w, 1 - 0.2 * w);
+  });
+}
+function buildSvg(...a) { return STYLE.brass ? ageGold(drawSvg(...a)) : drawSvg(...a); }
+function drawSvg(fontCss, mode, placed) {
   MODE = mode; PLACED = placed;
   const water = `<rect width="1080" height="1080" fill="url(#sea)"/>` + waterLining() + landShadow();
   const pierList = placePiers(), laneArt = rumRowArrow();
