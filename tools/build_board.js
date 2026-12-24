@@ -75,29 +75,32 @@ const BOROUGHS = {
   SI: { n: 5, name: 'Staten Island', fill: ['#374e4b', '#233432'] }, // verdigris (a warm grey until 2026-10-07, too near New Jersey's)
 };
 // ---------------------------------------------------------------- style switches
-// Draft looks for Nick to choose from (2026-12-24; board-handoff.md, Style switches). Every
-// switch is off here, which is today's board. Try one with
+// The board's look is LOOK, below: jewel-box since 2026-12-24 (Nick's pick; board-handoff.md,
+// Style switches). Proof another from STYLES, or change one switch of any of them, with
 //   node tools/build_board.js --style=black-tie --out=/tmp/proof
-//   node tools/build_board.js --style=black-tie,water=plain,nameplates=1 --out=/tmp/proof
-// A styled build writes its screen SVG and JPEG to --out alone and leaves the committed board
-// be. To take a look for good, copy its line from STYLES into STYLE_OFF.
+//   node tools/build_board.js --style=jewel-box,water=depth --out=/tmp/proof
+// A --style build writes its screen SVG and JPEG to --out alone and leaves the committed board
+// be. `plain` is the muted board of before 2026-12-24, every switch off.
 const STYLE_OFF = {
   palette: '', // the land's, water's and New Jersey's colours, from PALETTES
   foil: 0, // the gold linework graded like foil under a lamp, not one flat gold
-  water: '', // 'echo': an engraved chart's shorelines; 'waves': Deco scallops
+  water: '', // 'echo': an engraved chart's shorelines; 'depth': smooth, paler over the shallows; 'tone': scallops in blue alone; 'waves': gold scallops
   quiet: 0, // the Docks', Wards' and Speakeasies' marks step back, and corners too small for a fan go without
   society: 0, // High Society: a heavier gold frame, larger solid fans and a low lamp over the floor
   nameplates: 0, // High Society's signs are gilt plates with the name cut in, like HEAT
   tramlines: 0, // the frame's stitching becomes a second gold line, and its corners' fans solid blades
-  sunrise: 0, // New Jersey: a Deco sun on the Hudson shore, its rays the width of the ground, and a larger title
+  sunrise: 0, // New Jersey: 'sun', a Deco sun on the Hudson shore; 1, with its rays the width of the ground
+  title: 110, // NEW YORK's width
 };
 const STYLES = {
+  'plain': {},
   'black-tie': { palette: 'velvet', foil: 1, water: 'echo', quiet: 1, society: 1 },
-  'jewel-box': { palette: 'jewel', foil: 1, water: 'waves', quiet: 1, society: 1, nameplates: 1, tramlines: 1, sunrise: 1 },
+  'jewel-box': { palette: 'jewel', foil: 1, water: 'echo', quiet: 1, society: 1, nameplates: 1, tramlines: 1, title: 130 },
 };
+const LOOK = 'jewel-box';
 const STYLE_ARG = arg('style') || process.env.BOARD_STYLE || '';
 const STYLE = { ...STYLE_OFF };
-for (const t of STYLE_ARG.split(',').filter(Boolean)) {
+for (const t of (STYLE_ARG || LOOK).split(',').filter(Boolean)) {
   const [k, v] = t.split('=');
   if (v === undefined && !STYLES[k]) throw new Error(`No style called ${k}: ${Object.keys(STYLES).join(', ')}`);
   if (v !== undefined && !(k in STYLE_OFF)) throw new Error(`No style switch called ${k}: ${Object.keys(STYLE_OFF).join(', ')}`);
@@ -462,7 +465,7 @@ const SIGN_CENTRE = 2;
 // A long hanger costs more the longer it runs: past HANG_LONG units it costs its square over
 // HANG_EASE on top of its length. Down a 45-degree wall a sign climbs a unit for each unit it
 // leaves the centre line, which at SIGN_CENTRE never paid, so Sugar Hill's hung on 98 and West
-// Side's on 85. Now a long one trades some centring for height (draft, 2026-12-24); no sign on
+// Side's on 85. Now a long one trades some centring for height (2026-12-24); no sign on
 // hangers under HANG_LONG moves.
 const HANG_LONG = 60, HANG_EASE = 56;
 function placeSign(d) {
@@ -529,22 +532,32 @@ function waterLining() {
 // The styled waters. Both open with an engraved chart's shorelines: hairlines echoing the
 // coast, close in at first, then wider apart and fainter. 'waves' keeps two and lets
 // the pattern take the open water; the ground under the lines hides it from the shore.
-const ECHOES = { echo: [[5, 0.6], [9.5, 0.42], [15, 0.28], [21.5, 0.17], [29, 0.09]], waves: [[4.5, 0.5], [8.5, 0.28]] };
+const ECHOES = { echo: [[5, 0.6], [9.5, 0.42], [15, 0.28], [21.5, 0.17], [29, 0.09]], waves: [[4.5, 0.5], [8.5, 0.28]], tone: [[4.5, 0.5], [8.5, 0.28]], depth: [[4.5, 0.5]] };
 function coastEchoes(land, bg) {
   const d = land.map(poly).join(' ');
   const stroke = (col, op, w) => `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="${f(w)}" stroke-linejoin="miter" stroke-miterlimit="2"/>`;
   const lines = ECHOES[STYLE.water].slice().reverse();
   // the pattern fades out under every name in the water
   const calm = `<g filter="url(#soft)" fill="${bg}" fill-opacity=".9">${labelBoxes().map(q => `<path d="${poly(q)}"/>`).join('')}</g>`;
-  return (STYLE.water === 'waves' ? `<rect width="1080" height="1080" fill="url(#waves)"/>` + calm : '')
+  // 'depth': the shallows glow paler along every shore and sink to the open water's navy
+  const shoal = (w, op) => `<path d="${d}" fill="none" stroke="${lift('#24527a')}" stroke-opacity="${op}" stroke-width="${w}" stroke-linejoin="round"/>`;
+  if (STYLE.water === 'depth') return `<g filter="url(#shoal)">${shoal(44, 0.34)}${shoal(20, 0.4)}</g>`
+    + lines.map(([k, op]) => `<path d="${d}" fill="none" stroke="${AU.gold}" stroke-opacity="${op}" stroke-width="${f(2 * k + 0.75)}" stroke-linejoin="miter" stroke-miterlimit="2" mask="url(#shoreLine)"/>`).join('');
+  return (/^(waves|tone)$/.test(STYLE.water) ? `<rect width="1080" height="1080" fill="url(#waves)"/>` + calm : '')
     + lines.map(([k, op]) => stroke(bg, 1, 2 * k + 0.75) + stroke(AU.gold, op, 2 * k + 0.75) + stroke(bg, 1, 2 * k - 0.75)).join('');
 }
 function waterDefs() {
   let s = '';
-  if (STYLE.water === 'waves') {
+  if (STYLE.water === 'depth') {
+    // the mask leaves only the outer edge of the shore line's stroke, so the paler water shows inside it
+    const d = [...DISTRICTS.map(q => FULL[q.id]), ...OFFBOARD.map(k => geo.regions[k])].map(poly).join(' '), k = ECHOES.depth[0][0];
+    s += `<filter id="shoal" filterUnits="userSpaceOnUse" x="-20" y="-20" width="1120" height="1120"><feGaussianBlur stdDeviation="9"/></filter>`
+      + `<mask id="shoreLine" maskUnits="userSpaceOnUse" x="0" y="0" width="1080" height="1080"><rect width="1080" height="1080" fill="#fff"/><path d="${d}" fill="#000" stroke="#000" stroke-width="${f(2 * k - 0.75)}" stroke-linejoin="miter" stroke-miterlimit="2"/></mask>`;
+  }
+  if (/^(waves|tone)$/.test(STYLE.water)) {
     // scallops: rows of nested arcs, each row half a step along and over the one above
     const R = 17, rows = R / 2;
-    const scallop = (x, y) => `<circle cx="${f(x)}" cy="${f(y)}" r="${R}" fill="${lift(C.sea[1])}"/>` + [1, 0.72, 0.44].map((k, i) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(R * k - 0.4)}" fill="none" stroke="${C.gold}" stroke-opacity="${[0.3, 0.17, 0.1][i]}" stroke-width="${[0.8, 0.6, 0.5][i]}"/>`).join('');
+    const scallop = (x, y) => `<circle cx="${f(x)}" cy="${f(y)}" r="${R}" fill="${lift(C.sea[1])}"/>` + [1, 0.72, 0.44].map((k, i) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(R * k - 0.4)}" fill="none" stroke="${STYLE.water === 'tone' ? lift('#4f86b0') : C.gold}" stroke-opacity="${[0.3, 0.17, 0.1][i]}" stroke-width="${[0.8, 0.6, 0.5][i]}"/>`).join('');
     let t = '';
     for (let j = 0; j <= 4; j++) for (let i = -1; i <= 2; i++) t += scallop(i * 2 * R + (j % 2 ? R : 0), j * rows);
     s += `<pattern id="waves" patternUnits="userSpaceOnUse" width="${2 * R}" height="${f(2 * rows)}">${t}</pattern>`;
@@ -1140,7 +1153,7 @@ function sunrise() {
     blades += `M${pt((k + 0.22) / n, 15)} L${pt((k + 0.22) / n, 26)} L${pt((k + 0.5) / n, 31)} L${pt((k + 0.78) / n, 26)} L${pt((k + 0.78) / n, 15)} Z `;
   }
   const arc = r => `M${pt(0, r)} A${r} ${r} 0 0 1 ${pt(1, r)} `;
-  return `<clipPath id="njClip"><path d="${poly(nj)}"/></clipPath><g clip-path="url(#njClip)"><path d="${rays}" fill="#d9a94a" fill-opacity=".075"/>`
+  return `<clipPath id="njClip"><path d="${poly(nj)}"/></clipPath><g clip-path="url(#njClip)">${STYLE.sunrise === 'sun' ? '' : `<path d="${rays}" fill="#d9a94a" fill-opacity=".075"/>`}`
     + `<path d="${blades}" fill="${AU.gold}" fill-opacity=".85"/><path d="${arc(10)}${arc(34)}" fill="none" stroke="${AU.gold}" stroke-width="1"/></g>`;
 }
 
@@ -1175,7 +1188,7 @@ function title() {
 }
 // The title's size and place: TITLE.w wide, its block's top (the diamond, -31 at full size)
 // and foot (the year, 26), TITLE.gap under the Tomorrow panel.
-const TITLE = { w: STYLE.sunrise ? 130 : 110, top: -31, foot: 26, gap: 16 };
+const TITLE = { w: STYLE.title, top: -31, foot: 26, gap: 16 };
 
 // A quarter sunburst: rays and two arcs from (x, y), spanning a0 to a0 + 90 degrees.
 function fan(x, y, a0, r) {

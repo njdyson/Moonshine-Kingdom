@@ -163,7 +163,7 @@ function meet(a, b) {
 // balanced for room (see board-handoff.md): the smaller Districts, the crown rooms
 // first, get what the roomy ones can spare. Since the signs, they also keep the
 // signs' hangers short where a border can move without costing room.
-// Evened out on 2026-12-24 (a draft for Nick to approve: every District but Jamaica between 100 and
+// Evened out on 2026-12-24 (Nick: every District but Jamaica between 100 and
 // 108 cm², from 87 to 121): a value marked "was" moved in that pass. board-handoff.md has the whys.
 const SETTINGS = {
   bronxCols: [653, 856], // was 665, 855; Belmont | Fordham | Morris Park (Fordham | Morris Park was 862 until 2026-09-30, moved with hpCol; 685 and 871 until the evening-out of 2026-10-07)
