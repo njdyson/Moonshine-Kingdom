@@ -47,6 +47,8 @@ const OUT = {
   printPng: path.join(DIR, `Board v0.9 (print${dpiTag()}).png`), printPdf: path.join(DIR, `Board v0.9 (print${dpiTag()}).pdf`),
   screenLarge: path.join(DIR, 'Board v0.9 (screen, large).jpg'),
 };
+// A styled build is a proof: its screen SVG and JPEG go to --out, and nothing else is written.
+const PROOF = arg('style') || process.env.BOARD_STYLE ? (arg('out') || path.join(os.tmpdir(), 'board-proof')) : '';
 const geo = JSON.parse(fs.readFileSync(path.join(DIR, 'board-geometry.json'), 'utf8'));
 const BOARD_IN = 24, BOARD_MM = BOARD_IN * 25.4, MM = 1080 / BOARD_MM; // 24in square
 const DPI = +arg('dpi') || 300; // print render: 300dpi unless --dpi=N
@@ -72,6 +74,53 @@ const BOROUGHS = {
   BK: { n: 4, name: 'Brooklyn', fill: ['#5a4630', '#3d2f1f'] },
   SI: { n: 5, name: 'Staten Island', fill: ['#374e4b', '#233432'] }, // verdigris (a warm grey until 2026-10-07, too near New Jersey's)
 };
+// ---------------------------------------------------------------- style switches
+// Draft looks for Nick to choose from (2026-12-24; board-handoff.md, Style switches). Every
+// switch is off here, which is today's board. Try one with
+//   node tools/build_board.js --style=black-tie --out=/tmp/proof
+//   node tools/build_board.js --style=black-tie,water=plain,nameplates=1 --out=/tmp/proof
+// A styled build writes its screen SVG and JPEG to --out alone and leaves the committed board
+// be. To take a look for good, copy its line from STYLES into STYLE_OFF.
+const STYLE_OFF = {
+  palette: '', // the land's, water's and New Jersey's colours, from PALETTES
+  foil: 0, // the gold linework graded like foil under a lamp, not one flat gold
+  water: '', // 'echo': an engraved chart's shorelines; 'waves': Deco scallops
+  quiet: 0, // the Docks', Wards' and Speakeasies' marks step back, and corners too small for a fan go without
+  society: 0, // High Society: a heavier gold frame, larger solid fans and a low lamp over the floor
+  nameplates: 0, // High Society's signs are gilt plates with the name cut in, like HEAT
+  tramlines: 0, // the frame's stitching becomes a second gold line, and its corners' fans solid blades
+  sunrise: 0, // New Jersey: a Deco sun on the Hudson shore, its rays the width of the ground, and a larger title
+};
+const STYLES = {
+  'black-tie': { palette: 'velvet', foil: 1, water: 'echo', quiet: 1, society: 1 },
+  'jewel-box': { palette: 'jewel', foil: 1, water: 'waves', quiet: 1, society: 1, nameplates: 1, tramlines: 1, sunrise: 1 },
+};
+const STYLE_ARG = arg('style') || process.env.BOARD_STYLE || '';
+const STYLE = { ...STYLE_OFF };
+for (const t of STYLE_ARG.split(',').filter(Boolean)) {
+  const [k, v] = t.split('=');
+  if (v === undefined && !STYLES[k]) throw new Error(`No style called ${k}: ${Object.keys(STYLES).join(', ')}`);
+  if (v !== undefined && !(k in STYLE_OFF)) throw new Error(`No style switch called ${k}: ${Object.keys(STYLE_OFF).join(', ')}`);
+  Object.assign(STYLE, v === undefined ? STYLES[k] : { [k]: /^\d*$/.test(v) ? +v : v });
+}
+// The styled land stays dark in the middle, about as dark as today's or darker: colour comes from
+// saturation, not lightness, so the mobs' amber, red, blue and green, and the two barrel cubes,
+// keep their contrast on it. Rum's brown on Brooklyn is the tight one.
+// Each palette: the Boroughs' [middle, edge], the water's [middle, edge], New Jersey.
+const PALETTES = {
+  velvet: { MN: ['#5e2530', '#2e1016'], BX: ['#20483a', '#0d241b'], QN: ['#422d58', '#1f132f'], BK: ['#573d1e', '#2b1c0c'], SI: ['#23494c', '#0c2427'], sea: ['#090e14', '#090e14'], offboard: '#1b1714' },
+  jewel: { MN: ['#701d2c', '#360a14'], BX: ['#114d3a', '#06281d'], QN: ['#48286d', '#210f36'], BK: ['#624011', '#321e06'], SI: ['#13505c', '#06282f'], sea: ['#0a1a2c', '#0a1a2c'], offboard: '#1d1712' },
+};
+if (STYLE.palette) {
+  const P = PALETTES[STYLE.palette];
+  if (!P) throw new Error('No palette called ' + STYLE.palette);
+  for (const k in BOROUGHS) BOROUGHS[k].fill = P[k];
+  C.sea = P.sea; C.offboard = P.offboard;
+}
+// The map's gold: flat, or graded foil (the defs' gradients repeat across the whole board, so
+// every line catches the lamp somewhere along its run).
+const AU = STYLE.foil ? { gold: 'url(#foil)', line: 'url(#foilLine)', bright: 'url(#foilBright)' } : { gold: C.gold, line: C.goldLine, bright: C.goldBright };
+
 // One colour per Borough, so the Borough reads first (Raids and Squads work by
 // Borough). The types are told apart by drawing: Speakeasies by an inset gold keyline
 // with a diamond at each corner, High Society by a double keyline with a Deco fan in
@@ -86,18 +135,20 @@ const WARD_HATCH = { band: 13, pitch: 5, line: 1.1, gold: 0.32, shade: 0.18 };
 const PRINT_LIFT = { light: 1.13, sat: 1.1, wardShade: 0.14 };
 let MODE = 'screen'; // set by buildSvg
 function lift(hex) {
-  if (MODE !== 'print') return hex;
+  return MODE === 'print' ? tone(hex, PRINT_LIFT.light, PRINT_LIFT.sat) : hex;
+}
+function tone(hex, light, sat) { // lightness and saturation, scaled
   let [r, g, b] = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255);
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l0 = (mx + mn) / 2, d = mx - mn;
   let h = 0, s0 = d ? d / (1 - Math.abs(2 * l0 - 1)) : 0;
   if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  const l = Math.min(1, l0 * PRINT_LIFT.light), sa = Math.min(1, s0 * PRINT_LIFT.sat);
+  const l = Math.min(1, l0 * light), sa = Math.min(1, s0 * sat);
   const c = (1 - Math.abs(2 * l - 1)) * sa, x = c * (1 - Math.abs(((h % 6) + 6) % 6 % 2 - 1)), m = l - c / 2;
   const hh = ((h % 6) + 6) % 6;
   const [r1, g1, b1] = hh < 1 ? [c, x, 0] : hh < 2 ? [x, c, 0] : hh < 3 ? [0, c, x] : hh < 4 ? [0, x, c] : hh < 5 ? [x, 0, c] : [c, 0, x];
   return '#' + [r1, g1, b1].map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
 }
-const fillId = d => `fill-${d.boro}`;
+const fillId = d => `fill-${d.boro}${STYLE.society && d.zone === 'hs' ? '-hs' : ''}`;
 
 // ---------------------------------------------------------------- roster
 // setup: the Town Planner's Setup column (kept for parity; the board doesn't draw it).
@@ -270,6 +321,9 @@ function roundel(zone, cx, cy, r) {
     + icon(zone, cx, cy + (zone === 'speak' ? r * 0.04 : 0), r * (zone === 'ward' ? 1.3 : 1.2), C.gold);
 }
 
+// The martini on a gilt nameplate: the roundel's colours turned about, gold on a dark disc.
+const darkMartini = (cx, cy, r) => `<circle cx="${f(cx)}" cy="${f(cy)}" r="${r}" fill="#1f1406"/>` + icon('martini', cx, cy, r * 1.08, C.goldBright);
+
 // Rum Row's marker (2026-11-08): "RUM ROW" in the water labels' type, low in the Narrows, with a small
 // gilt triangle under it pointing off the bottom edge, toward the mother ships offshore. Theme only.
 // From 2026-11-04 to 2026-11-07 dashed shipping lanes ran to it from all four Contact Docks; Nick cut them
@@ -340,11 +394,14 @@ function cluster(d, opts = {}) {
       for (const [hx, hy, top] of hangers(x, yy)) if (top > -Infinity) hang += `M${f(hx)} ${f(top + 1.2)} V${f(hy)} `;
       let s = hang ? `<path d="${hang}" stroke="${C.goldLine}" stroke-width=".9" stroke-opacity=".85"/>` : '';
       const sign = chamfered(X, Y, bw, bh, 3), plate = chamfered(PX, PY, pw, ph, 2);
+      const gilded = hs && STYLE.nameplates; // a gilt plate, the name cut into it
       s += `<path d="${sign}" fill="#000" fill-opacity=".5" transform="translate(1 1.8)" filter="url(#blur2)"/>`
-        + `<path d="${sign}" fill="url(#lacquer)" fill-opacity=".92" stroke="url(#bezelGilt)" stroke-width="1.2"/>`;
-      s += `<g filter="url(#lift)">${roundel(d.zone, ...medal(x, yy), sr)}</g>`;
-      names.forEach((n, i) => { s += text(n, X + tx, Y + nameYs[i], TYPE.sign, { fill: nameFill, middle: true }); });
-      if (d.venue) s += text(d.venue, X + tx, Y + venueY, TYPE.signVenue, { fill: C.body, middle: true });
+        + (gilded ? `<path d="${sign}" fill="url(#namePlate)" stroke="#2a1d0c" stroke-width=".8"/><path d="${chamfered(X + 2.2, Y + 2.2, bw - 4.4, bh - 4.4, 2.2)}" fill="none" stroke="#2a1d0c" stroke-opacity=".5" stroke-width=".6"/>`
+          : `<path d="${sign}" fill="url(#lacquer)" fill-opacity=".92" stroke="url(#bezelGilt)" stroke-width="1.2"/>`);
+      s += gilded ? darkMartini(...medal(x, yy), sr) : `<g filter="url(#lift)">${roundel(d.zone, ...medal(x, yy), sr)}</g>`;
+      const cut = (t, tx0, ty0, spec) => text(t, tx0 + 0.3, ty0 + 0.7, spec, { fill: '#fff1c0', opacity: 0.6, middle: true }) + text(t, tx0, ty0, spec, { fill: '#1f1406', middle: true });
+      names.forEach((n, i) => { s += gilded ? cut(n, X + tx, Y + nameYs[i], TYPE.sign) : text(n, X + tx, Y + nameYs[i], TYPE.sign, { fill: nameFill, middle: true }); });
+      if (d.venue) s += gilded ? cut(d.venue, X + tx, Y + venueY, TYPE.signVenue) : text(d.venue, X + tx, Y + venueY, TYPE.signVenue, { fill: C.body, middle: true });
       if (bare) return s;
       // the Still's plate, bolted on over the sign: its own edge and a bolt in each corner
       s += `<path d="${plate}" fill="#000" fill-opacity=".55" transform="translate(1.2 2)" filter="url(#blur2)"/>`
@@ -402,6 +459,12 @@ const SIGN_SHAPES = d => {
 // Each unit off the centre line costs SIGN_CENTRE units of hanger (at 1, Canarsie's sign
 // stayed put: dropping it to the centre cost as much hanger as it saved).
 const SIGN_CENTRE = 2;
+// A long hanger costs more the longer it runs: past HANG_LONG units it costs its square over
+// HANG_EASE on top of its length. Down a 45-degree wall a sign climbs a unit for each unit it
+// leaves the centre line, which at SIGN_CENTRE never paid, so Sugar Hill's hung on 98 and West
+// Side's on 85. Now a long one trades some centring for height (draft, 2026-12-24); no sign on
+// hangers under HANG_LONG moves.
+const HANG_LONG = 60, HANG_EASE = 56;
 function placeSign(d) {
   const p = geo.regions[d.id], framed = d.zone === 'speak' || d.zone === 'hs';
   const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
@@ -425,7 +488,7 @@ function placeSign(d) {
       if (!fit.length) continue;
       const x = Math.min(Math.max(mid - c.w / 2, fit[0]), fit[fit.length - 1]), off = Math.abs(x + c.w / 2 - mid);
       const hang = Math.max(...c.hangers(x, y).map(([, hy, top]) => hy - top));
-      const score = hang + SIGN_CENTRE * off + cost + (M < 13 && framed ? 4 : 0);
+      const score = hang + Math.max(0, hang - HANG_LONG) ** 2 / HANG_EASE + SIGN_CENTRE * off + cost + (M < 13 && framed ? 4 : 0);
       // at one margin, a tie goes to the shorter hangers: down a 45-degree wall, each unit
       // nearer the centre line costs exactly a unit of hanger either side, so the scores run level
       if (!best || score < best.score - 1e-6 || (score < best.score + 1e-6 && M === best.open && hang < best.hang)) best = { score, hang, off, x, y, c, open: M };
@@ -455,11 +518,38 @@ function waterLining() {
   // Engraved coast rings: alternate gold and sea strokes, widest first, under the land.
   const land = [...DISTRICTS.map(d => FULL[d.id]), ...OFFBOARD.map(k => geo.regions[k])];
   const bg = lift(C.sea[1]);
+  if (STYLE.water) return coastEchoes(land, bg);
   const rings = [[22, C.goldLine, 0.06], [18.5, bg, 1], [13.5, C.goldLine, 0.09], [10.5, bg, 1], [6.5, C.goldLine, 0.15], [4, bg, 1]];
   // New Jersey's east edge runs up the Heat corner's side, so its rings follow the corner up to
   // the frame, as a shore (Nick, 2026-10-17; cut off square at the corner for a day before).
   return rings.map(([w, col, op]) =>
     `<g fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="${w}" stroke-linejoin="round">${land.map(q => `<path d="${poly(q)}"/>`).join('')}</g>`).join('');
+}
+
+// The styled waters. Both open with an engraved chart's shorelines: hairlines echoing the
+// coast, close in at first, then wider apart and fainter. 'waves' keeps two and lets
+// the pattern take the open water; the ground under the lines hides it from the shore.
+const ECHOES = { echo: [[5, 0.6], [9.5, 0.42], [15, 0.28], [21.5, 0.17], [29, 0.09]], waves: [[4.5, 0.5], [8.5, 0.28]] };
+function coastEchoes(land, bg) {
+  const d = land.map(poly).join(' ');
+  const stroke = (col, op, w) => `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="${f(w)}" stroke-linejoin="miter" stroke-miterlimit="2"/>`;
+  const lines = ECHOES[STYLE.water].slice().reverse();
+  // the pattern fades out under every name in the water
+  const calm = `<g filter="url(#soft)" fill="${bg}" fill-opacity=".9">${labelBoxes().map(q => `<path d="${poly(q)}"/>`).join('')}</g>`;
+  return (STYLE.water === 'waves' ? `<rect width="1080" height="1080" fill="url(#waves)"/>` + calm : '')
+    + lines.map(([k, op]) => stroke(bg, 1, 2 * k + 0.75) + stroke(AU.gold, op, 2 * k + 0.75) + stroke(bg, 1, 2 * k - 0.75)).join('');
+}
+function waterDefs() {
+  let s = '';
+  if (STYLE.water === 'waves') {
+    // scallops: rows of nested arcs, each row half a step along and over the one above
+    const R = 17, rows = R / 2;
+    const scallop = (x, y) => `<circle cx="${f(x)}" cy="${f(y)}" r="${R}" fill="${lift(C.sea[1])}"/>` + [1, 0.72, 0.44].map((k, i) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(R * k - 0.4)}" fill="none" stroke="${C.gold}" stroke-opacity="${[0.3, 0.17, 0.1][i]}" stroke-width="${[0.8, 0.6, 0.5][i]}"/>`).join('');
+    let t = '';
+    for (let j = 0; j <= 4; j++) for (let i = -1; i <= 2; i++) t += scallop(i * 2 * R + (j % 2 ? R : 0), j * rows);
+    s += `<pattern id="waves" patternUnits="userSpaceOnUse" width="${2 * R}" height="${f(2 * rows)}">${t}</pattern>`;
+  }
+  return s;
 }
 
 // The land, lit from the upper left like the leather, casts a soft shadow on the water,
@@ -475,7 +565,7 @@ function landShadow() {
 function wardMark(d) {
   const p = geo.regions[d.id], k = insetRing(straightRing(p), WARD_HATCH.band);
   return `<path d="${poly(p)}" fill="none" stroke="url(#wardHatch)" stroke-width="${2 * WARD_HATCH.band}" stroke-linejoin="miter"/>`
-    + `<path d="${ringPath(k)}" fill="none" stroke="${C.goldLine}" stroke-opacity=".55" stroke-width=".8" stroke-linejoin="miter"/>`;
+    + `<path d="${ringPath(k)}" fill="none" stroke="${AU.line}" stroke-opacity=".55" stroke-width=".8" stroke-linejoin="miter"/>`;
 }
 // A Dock's edge is a dash-dot gold line just inside the border: rope strung between
 // posts (plain dashes read as the leather's stitching). Each side is spaced on
@@ -494,8 +584,9 @@ function dockMark(p) {
       if (j < n) { const [cx, cy] = at((j * P + dash + gap) * k); dots += `<circle cx="${f(cx)}" cy="${f(cy)}" r="${dot}"/>`; }
     }
   });
-  return `<path d="${d}" fill="none" stroke="${C.gold}" stroke-opacity=".75" stroke-width="${DOCK_EDGE.line}" stroke-linecap="butt"/>`
-    + `<g fill="${C.gold}" fill-opacity=".75">${dots}</g>`;
+  const op = STYLE.quiet ? 0.6 : 0.75, col = STYLE.quiet ? AU.line : AU.gold;
+  return `<path d="${d}" fill="none" stroke="${col}" stroke-opacity="${String(op).slice(1)}" stroke-width="${STYLE.quiet ? 1 : DOCK_EDGE.line}" stroke-linecap="butt"/>`
+    + `<g fill="${col}" fill-opacity="${String(op).slice(1)}">${dots}</g>`;
 }
 // A Precinct (Nick, 2026-11-12): a faint police-blue hatching over the whole District, the other way
 // from the Wards' gold band, and no keyline, so the station house reads as its own type, plainer than
@@ -569,7 +660,7 @@ function cornerFan({ v, u1, u2, angle }, r) {
   let d = '';
   for (let k = 1; k <= 5; k++) d += `M${pt(k / 6, r * 0.3)} L${pt(k / 6, k % 2 ? r : r * 0.72)} `;
   const arc = rr => `M${pt(0, rr)} A${f(rr)} ${f(rr)} 0 0 ${turn > 0 ? 1 : 0} ${pt(1, rr)} `;
-  return `<path d="${d}${arc(r * 0.3)}${arc(r * 1.08)}" fill="none" stroke="${C.goldLine}" stroke-opacity=".7" stroke-width=".9" stroke-linecap="round"/>`;
+  return `<path d="${d}${arc(r * 0.3)}${arc(r * 1.08)}" fill="none" stroke="${AU.line}" stroke-opacity=".7" stroke-width=".9" stroke-linecap="round"/>`;
 }
 const DECO = { line: 7, outer: 6, inner: 10.5, fan: 17, sharpest: 20, bluntest: 150 }; // insets and sizes, in units
 function decoFrame(d, p) {
@@ -578,15 +669,47 @@ function decoFrame(d, p) {
   const fits = c => deg(c.angle) >= DECO.sharpest && deg(c.angle) <= DECO.bluntest;
   if (d.zone === 'speak') {
     const k = insetRing(q, DECO.line);
-    return `<path d="${ringPath(k)}" fill="none" stroke="${C.goldLine}" stroke-opacity=".6" stroke-width=".9" stroke-linejoin="miter"/>`
-      + convexCorners(k).filter(fits).map(c => diamondAt(c.v, 2.4, C.gold)).join('');
+    return `<path d="${ringPath(k)}" fill="none" stroke="${AU.line}" stroke-opacity=".6" stroke-width=".9" stroke-linejoin="miter"/>`
+      + convexCorners(k).filter(fits).map(c => diamondAt(c.v, 2.4, AU.gold)).join('');
   }
+  if (STYLE.society) return societyFrame(d, q, fits);
   const o = insetRing(q, DECO.outer), i = insetRing(q, DECO.inner);
-  let s = `<path d="${ringPath(o)}" fill="none" stroke="${C.gold}" stroke-opacity=".8" stroke-width="1.3" stroke-linejoin="miter"/>`
-    + `<path d="${ringPath(i)}" fill="none" stroke="${C.goldLine}" stroke-opacity=".55" stroke-width=".8" stroke-linejoin="miter"/>`;
-  for (const c of convexCorners(i).filter(fits)) s += cornerFan(c, Math.min(DECO.fan, 0.3 * c.room));
-  s += convexCorners(o).filter(fits).map(c => diamondAt(c.v, 2.8, C.goldBright)).join('');
+  let s = `<path d="${ringPath(o)}" fill="none" stroke="${AU.gold}" stroke-opacity=".8" stroke-width="1.3" stroke-linejoin="miter"/>`
+    + `<path d="${ringPath(i)}" fill="none" stroke="${AU.line}" stroke-opacity=".55" stroke-width=".8" stroke-linejoin="miter"/>`;
+  for (const c of convexCorners(i).filter(fits).filter(roomy)) s += cornerFan(c, Math.min(DECO.fan, 0.3 * c.room));
+  s += convexCorners(o).filter(fits).map(c => diamondAt(c.v, 2.8, AU.bright)).join('');
   return s;
+}
+
+// A corner on a short edge draws a fan too small to read (Sugar Hill's and Richmond Hill's feet).
+const roomy = c => !STYLE.quiet || c.room >= 40;
+// High Society under STYLE.society: a lit floor (its own colour, brighter in the middle), a heavy gold frame and a hairline
+// inside it, and at each corner a fan of solid gold blades.
+const SOCIETY = { outer: 6.5, inner: 10.5, line: 2, fan: 27, glow: 1.2 };
+let PLACED = null; // the signs, set by buildSvg: a fan a sign would cover is left out
+function societyFrame(d, q, fits) {
+  const o = insetRing(q, SOCIETY.outer), i = insetRing(q, SOCIETY.inner);
+  let s = `<path d="${ringPath(o)}" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="${SOCIETY.line + 1.8}" stroke-linejoin="miter"/>`
+    + `<path d="${ringPath(o)}" fill="none" stroke="${AU.gold}" stroke-width="${SOCIETY.line}" stroke-linejoin="miter"/>`
+    + `<path d="${ringPath(i)}" fill="none" stroke="${AU.line}" stroke-opacity=".6" stroke-width=".7" stroke-linejoin="miter"/>`;
+  const { x, y, c: sign } = PLACED[d.id];
+  for (const c of convexCorners(i).filter(fits).filter(roomy)) {
+    const r = Math.min(SOCIETY.fan, 0.3 * c.room);
+    if (rectDist(c.v, [x, y, sign.w, sign.h]) > r * 1.1) s += bladeFan(c, r);
+  }
+  return s;
+}
+function bladeFan({ v, u1, u2, angle }, r) {
+  const a1 = Math.atan2(u1[1], u1[0]), turn = Math.sign(u1[0] * u2[1] - u1[1] * u2[0]) || 1, n = Math.max(3, Math.round(angle / (Math.PI / 14)) | 1);
+  const pt = (t, rr) => { const a = a1 + turn * angle * t; return `${f(v[0] + Math.cos(a) * rr)} ${f(v[1] + Math.sin(a) * rr)}`; };
+  let d = '';
+  for (let k = 0; k < n; k++) { // each blade a narrow wedge with a pointed end
+    const t0 = (k + 0.2) / n, t1 = (k + 0.8) / n, m = (k + 0.5) / n;
+    d += `M${pt(t0, r * 0.34)} L${pt(t0, r * 0.82)} L${pt(m, r)} L${pt(t1, r * 0.82)} L${pt(t1, r * 0.34)} Z `;
+  }
+  const arc = rr => `M${pt(0, rr)} A${f(rr)} ${f(rr)} 0 0 ${turn > 0 ? 1 : 0} ${pt(1, rr)} `;
+  return `<path d="${d}" fill="${AU.gold}"/>`
+    + `<path d="${arc(r * 0.24)}${arc(r * 1.1)}" fill="none" stroke="${AU.gold}" stroke-width=".9"/>`;
 }
 
 function borders() {
@@ -607,9 +730,9 @@ function borders() {
   const B = BORDER, land = DISTRICTS.map(d => `<path d="${poly(FULL[d.id])}"/>`).join('');
   return line(off, 1.4, C.goldDim, 0.5)
     + `<clipPath id="land">${land}</clipPath><g clip-path="url(#land)" opacity="${B.groove}">${line(inner, B.inner[1], '#000')}${line(boro, B.boro[1], '#000')}</g>`
-    + line(inner, B.inner[0], C.goldLine)
-    + line(boro, B.boro[0], C.gold)
-    + line(coast, 3.2, C.gold)
+    + line(inner, B.inner[0], AU.line)
+    + line(boro, B.boro[0], AU.gold)
+    + line(coast, 3.2, AU.gold)
     + line([...boro, ...coast], 0.7, '#f3dc95', 0.5);
 }
 // Border weights, [gold, its groove], in units (1 unit is 0.56 mm at 24in), and the groove's darkness.
@@ -624,12 +747,12 @@ function bridgeGlyph(a, b, ext = 6, k = 1) { // k scales the width, for the key
   const quad = (d0, d1, w0, w1) => `M${P(d0, -w0)} L${P(d1, -w1)} L${P(d1, w1)} L${P(d0, w0)} Z`;
   const line = (d0, d1, w) => `M${P(d0, w)} L${P(d1, w)}`;
   let s = k < 1 ? '' : `<path d="${quad(4, len - 4, HW + 3, HW + 3)}" transform="translate(1.4 2.4)" fill="#000" fill-opacity=".5" filter="url(#blur2)"/>`;
-  s += `<path d="${quad(0, 8 * k, HW + 3.4 * k, HW)} ${quad(len - 8 * k, len, HW, HW + 3.4 * k)}" fill="${C.goldDeep}" stroke="${C.gold}" stroke-width=".8"/>`;
+  s += `<path d="${quad(0, 8 * k, HW + 3.4 * k, HW)} ${quad(len - 8 * k, len, HW, HW + 3.4 * k)}" fill="${C.goldDeep}" stroke="${AU.gold}" stroke-width=".8"/>`;
   s += `<path d="${quad(5, len - 5, HW, HW)}" fill="#1c140c"/>`;
   s += `<path d="${line(5, len - 5, 0)}" stroke="${C.goldDim}" stroke-opacity=".3" stroke-width="${2 * HW - 1.6}" stroke-dasharray=".8 1.7"/>`;
-  s += `<path d="${line(1.5, len - 1.5, HW)} ${line(1.5, len - 1.5, -HW)}" stroke="${C.gold}" stroke-width="1.1"/>`;
-  s += `<path d="${line(3, len - 3, HW + 2 * k)} ${line(3, len - 3, -(HW + 2 * k))}" stroke="${C.goldBright}" stroke-opacity=".85" stroke-width=".6"/>`;
-  for (const d of [len * 0.3, len * 0.7]) s += `<path d="${quad(d - 1.7 * k, d + 1.7 * k, HW + 3.6 * k, HW + 3.6 * k)}" fill="${C.goldBright}" stroke="${C.shadow}" stroke-width=".7"/>`;
+  s += `<path d="${line(1.5, len - 1.5, HW)} ${line(1.5, len - 1.5, -HW)}" stroke="${AU.gold}" stroke-width="1.1"/>`;
+  s += `<path d="${line(3, len - 3, HW + 2 * k)} ${line(3, len - 3, -(HW + 2 * k))}" stroke="${AU.bright}" stroke-opacity=".85" stroke-width=".6"/>`;
+  for (const d of [len * 0.3, len * 0.7]) s += `<path d="${quad(d - 1.7 * k, d + 1.7 * k, HW + 3.6 * k, HW + 3.6 * k)}" fill="${AU.bright}" stroke="${C.shadow}" stroke-width=".7"/>`;
   return `<g>${s}</g>`;
 }
 // Piers: short wharves off each Dock's most open stretch of shore, in the Dock's
@@ -643,12 +766,16 @@ function orientedBox(cx, cy, deg, hl, hh) {
   const t = deg * Math.PI / 180, ux = Math.cos(t), uy = Math.sin(t);
   return [[-hl, -hh], [hl, -hh], [hl, hh], [-hl, hh]].map(([a, b]) => [cx + ux * a - uy * b, cy + uy * a + ux * b]);
 }
-function pierObstacles() {
+function labelBoxes() { // the names in the water, each with a little room round it
   const obs = [];
   for (const [k, [x, y, r]] of Object.entries(BORO_LABELS))
     obs.push(orientedBox(x, y, r, (31 + width(TYPE.boro, upper(BOROUGHS[k].name))) / 2 + 4, 15));
   for (const [t, x, y, r] of WATER_LABELS) obs.push(orientedBox(x, y, r, width(TYPE.water, t) / 2 + 4, 9));
   for (const { name } of geo.bridges) { const [x, y, r] = bridgeLabel(name); obs.push(orientedBox(x, y, r, width(TYPE.bridge, name) / 2 + 4, 8)); }
+  return obs;
+}
+function pierObstacles() {
+  const obs = labelBoxes();
   for (const { a, b } of geo.bridges) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     obs.push(orientedBox((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, L / 2 + 14, 16));
@@ -706,7 +833,7 @@ function piers(list) {
     const body = `M${P(-2.5, -PIER.half)} L${P(PIER.len, -PIER.half)} L${P(PIER.len, PIER.half)} L${P(-2.5, PIER.half)} Z`;
     return `<path d="${body}" fill="#000" fill-opacity=".45" transform="translate(1 1.6)" filter="url(#blur2)"/>`
       + `<path d="${body}" fill="${col}"/>`
-      + `<path d="M${P(0.5, -PIER.half)} L${P(PIER.len, -PIER.half)} L${P(PIER.len, PIER.half)} L${P(0.5, PIER.half)}" fill="none" stroke="${C.gold}" stroke-width="1.1" stroke-linejoin="round"/>`;
+      + `<path d="M${P(0.5, -PIER.half)} L${P(PIER.len, -PIER.half)} L${P(PIER.len, PIER.half)} L${P(0.5, PIER.half)}" fill="none" stroke="${AU.gold}" stroke-width="1.1" stroke-linejoin="round"/>`;
   }).join('');
 }
 
@@ -742,7 +869,7 @@ function mapLabels() {
         + text(String(b.n), L + 11, -0.5, { family: 'Cinzel', weight: 700, size: 16, spacing: 0 }, { fill: '#1b150e', anchor: 'middle', middle: true }) : '')
       + text(t, left + (badge ? 31 : 0), 0, TYPE.boro, { fill: 'url(#giltType)', halo: 3, middle: true }) + `</g>`;
   }
-  for (const [t, x, y, r] of WATER_LABELS) s += text(t, x, y, TYPE.water, { fill: C.goldDim, anchor: 'middle', rotate: r, opacity: 0.85, middle: true });
+  for (const [t, x, y, r] of WATER_LABELS) s += text(t, x, y, TYPE.water, { fill: C.goldDim, anchor: 'middle', rotate: r, opacity: STYLE.water ? 1 : 0.85, middle: true, halo: STYLE.water ? 3 : 0 });
   for (const { name } of geo.bridges) {
     const [x, y, r] = bridgeLabel(name);
     s += text(name, x, y, TYPE.bridge, { fill: C.muted, anchor: 'middle', rotate: r, halo: 2.2, middle: true });
@@ -801,7 +928,7 @@ const mixAll = (A, B, t) => A.map((c, i) => mix(c, B[i], t));
 function heatTrack() {
   const { d, gap, padX, trayW, trayH, tx, ty, edge: [ex, ey] } = HEAT;
   const a = (FRAME_OUT + FRAME_IN) / 2, R = d / 2, cy = ty + trayH / 2, mid = tx + trayW / 2;
-  const bg = `<path d="M0 0 H${f(ex)} V${f(ey)} H0 Z" fill="url(#panel)"/>` + stitch(`M${a} ${a} H${f(ex - 3.4)} V${f(ey - 3.4)} H${a} Z`);
+  const bg = `<path d="M0 0 H${f(ex)} V${f(ey)} H0 Z" fill="url(#panel)"/>` + (STYLE.tramlines ? tram : stitch)(`M${a} ${a} H${f(ex - 3.4)} V${f(ey - 3.4)} H${a} Z`);
   let s = '';
   // The tray: a routed channel, shadowed under its top lip, a gilt lip catching the light below.
   const pill = `x="${f(tx)}" y="${f(ty)}" width="${f(trayW)}" height="${f(trayH)}" rx="${f(trayH / 2)}"`;
@@ -995,7 +1122,26 @@ function sidePanels() {
 // 45 degrees, where lines squared round the corner boxed its start.
 function seams() {
   const W = 1080, a = (FRAME_OUT + FRAME_IN) / 2, [ex, ey] = HEAT.edge.map(v => f(v));
-  return stitch(`M${f(ex + 3.4)} ${a} H${W - a} V${W - a} H${a} V${f(ey + 3.4)}`);
+  return (STYLE.tramlines ? tram : stitch)(`M${f(ex + 3.4)} ${a} H${W - a} V${W - a} H${a} V${f(ey + 3.4)}`);
+}
+
+// The frame's second line, midway between its gold edge and the hairline: with them, three
+// lines stepping down in weight, the Deco way of finishing an edge.
+const tram = d => `<path d="${d}" fill="none" stroke="${AU.gold}" stroke-opacity=".9" stroke-width="1.3"/>`;
+
+// New Jersey's sun (STYLE.sunrise): half a disc on the Hudson shore, level with the title, and
+// its rays, two shades of the ground, out to the frame behind the panels.
+function sunrise() {
+  const nj = geo.regions.nj, y0 = PANELS_Y() + TOMORROW.h + 14, c = [njShore(y0), y0], n = 15;
+  const pt = (t, r) => { const a = (135 + 180 * t) * Math.PI / 180; return `${f(c[0] + Math.cos(a) * r)} ${f(c[1] + Math.sin(a) * r)}`; }; // from down the shore round to up it
+  let rays = '', blades = '';
+  for (let k = 0; k < n; k++) {
+    if (k % 2 === 0) rays += `M${f(c[0])} ${f(c[1])} L${pt(k / n, 700)} L${pt((k + 1) / n, 700)} Z `;
+    blades += `M${pt((k + 0.22) / n, 15)} L${pt((k + 0.22) / n, 26)} L${pt((k + 0.5) / n, 31)} L${pt((k + 0.78) / n, 26)} L${pt((k + 0.78) / n, 15)} Z `;
+  }
+  const arc = r => `M${pt(0, r)} A${r} ${r} 0 0 1 ${pt(1, r)} `;
+  return `<clipPath id="njClip"><path d="${poly(nj)}"/></clipPath><g clip-path="url(#njClip)"><path d="${rays}" fill="#d9a94a" fill-opacity=".075"/>`
+    + `<path d="${blades}" fill="${AU.gold}" fill-opacity=".85"/><path d="${arc(10)}${arc(34)}" fill="none" stroke="${AU.gold}" stroke-width="1"/></g>`;
 }
 
 // New Jersey's shore at height y: its furthest point east.
@@ -1015,8 +1161,8 @@ function title() {
   // 2026-10-07: the title over one panel pushed it down, and over both they don't fit). Drawn
   // at full size and scaled to TITLE.w.
   const cityW = width(TYPE.titleCity, 'NEW YORK'), yearW = width(TYPE.titleYear, '1929');
-  const diamond = (x, y, r) => `<path d="M${f(x)} ${f(y - r)} L${f(x + r)} ${f(y)} L${f(x)} ${f(y + r)} L${f(x - r)} ${f(y)} Z" fill="${C.goldBright}"/>`;
-  const rule = (y, gap) => `<path d="M${f(-cityW / 2)} ${y} H${f(-gap)} M${f(gap)} ${y} H${f(cityW / 2)}" stroke="${C.gold}" stroke-width="1"/>`;
+  const diamond = (x, y, r) => `<path d="M${f(x)} ${f(y - r)} L${f(x + r)} ${f(y)} L${f(x)} ${f(y + r)} L${f(x - r)} ${f(y)} Z" fill="${AU.bright}"/>`;
+  const rule = (y, gap) => `<path d="M${f(-cityW / 2)} ${y} H${f(-gap)} M${f(gap)} ${y} H${f(cityW / 2)}" stroke="${AU.gold}" stroke-width="1"/>`;
   let s = rule(-27, 9) + diamond(0, -27, 3.6);
   s += text('NEW YORK', 2.2, -5, TYPE.titleCity, { fill: 'url(#giltType)', anchor: 'middle', halo: 3.4, middle: true });
   s += rule(20, yearW / 2 + 10);
@@ -1029,7 +1175,7 @@ function title() {
 }
 // The title's size and place: TITLE.w wide, its block's top (the diamond, -31 at full size)
 // and foot (the year, 26), TITLE.gap under the Tomorrow panel.
-const TITLE = { w: 110, top: -31, foot: 26, gap: 16 };
+const TITLE = { w: STYLE.sunrise ? 130 : 110, top: -31, foot: 26, gap: 16 };
 
 // A quarter sunburst: rays and two arcs from (x, y), spanning a0 to a0 + 90 degrees.
 function fan(x, y, a0, r) {
@@ -1037,23 +1183,27 @@ function fan(x, y, a0, r) {
   let d = '';
   for (let k = 1; k <= 5; k++) d += `M${pt(a0 + k * 15, r * 0.3)} L${pt(a0 + k * 15, k % 2 ? r : r * 0.72)} `;
   const arc = rr => `M${pt(a0, rr)} A${rr} ${rr} 0 0 1 ${pt(a0 + 90, rr)} `;
-  return `<path d="${d}${arc(r * 0.3)}${arc(r * 1.08)}" fill="none" stroke="${C.goldLine}" stroke-opacity=".75" stroke-width=".9" stroke-linecap="round"/>`;
+  return `<path d="${d}${arc(r * 0.3)}${arc(r * 1.08)}" fill="none" stroke="${AU.line}" stroke-opacity=".75" stroke-width=".9" stroke-linecap="round"/>`;
 }
 
 function frame() {
   // The gold edge, stepping in around the Heat corner; the hairline inside it
   // follows, with a Deco step at each corner, and stops at the Heat corner's gold edge.
   const o = FRAME_OUT, i = FRAME_IN, W = 1080, st = 10, [ex, ey] = HEAT.edge.map(v => f(v));
-  const hair = d => `<path d="${d}" fill="none" stroke="${C.goldLine}" stroke-opacity=".8" stroke-width="1"/>`;
-  const diamond = (x, y, r) => `<rect x="${f(x - r)}" y="${f(y - r)}" width="${2 * r}" height="${2 * r}" transform="rotate(45 ${f(x)} ${f(y)})" fill="${C.goldBright}"/>`;
+  const hair = d => `<path d="${d}" fill="none" stroke="${AU.line}" stroke-opacity=".8" stroke-width="1"/>`;
+  const diamond = (x, y, r) => `<rect x="${f(x - r)}" y="${f(y - r)}" width="${2 * r}" height="${2 * r}" transform="rotate(45 ${f(x)} ${f(y)})" fill="${AU.bright}"/>`;
   let s = `<path d="M0 0H${W}V${W}H0Z M${o} ${o}V${W - o}H${W - o}V${o}Z" fill="#0b0907" fill-rule="evenodd"/>`;
-  s += `<rect x="${o}" y="${o}" width="${W - 2 * o}" height="${W - 2 * o}" fill="none" stroke="${C.gold}" stroke-width="3"/>`;
-  s += `<path d="M${ex} ${o} V${ey} H${o}" fill="none" stroke="${C.gold}" stroke-width="3"/>`;
+  s += `<rect x="${o}" y="${o}" width="${W - 2 * o}" height="${W - 2 * o}" fill="none" stroke="${AU.gold}" stroke-width="3"/>`;
+  s += `<path d="M${ex} ${o} V${ey} H${o}" fill="none" stroke="${AU.gold}" stroke-width="3"/>`;
   s += hair(`M${ex} ${i} H${W - i - st} V${i + st} H${W - i} V${W - i - st} H${W - i - st} V${W - i} H${i + st} V${W - i - st} H${i} V${ey}`);
   s += hair(`M${i + st} ${i} H${ex - 6} V${ey - 6} H${i} V${i + st} H${i + st} Z`);
   for (const [x, y] of [[o, o], [W - o, o], [o, W - o], [W - o, W - o]]) s += diamond(x, y, 3.5);
   s += diamond(ex, ey, 3.5);
   // Deco fans in the hairline's corner steps, opening onto the map
+  if (STYLE.tramlines) {
+    const Q = [[W - i - st, i + st, [-1, 0], [0, 1]], [W - i - st, W - i - st, [-1, 0], [0, -1]], [i + st, W - i - st, [1, 0], [0, -1]]];
+    return s + Q.map(([x, y, u1, u2]) => bladeFan({ v: [x, y], u1, u2, angle: Math.PI / 2 }, 21)).join('');
+  }
   s += fan(W - i - st, i + st, 90, 18) + fan(W - i - st, W - i - st, 180, 18) + fan(i + st, W - i - st, 270, 18);
   return s;
 }
@@ -1063,6 +1213,17 @@ function defs(fontCss, mode) {
   let s = `<style>${fontCss}</style>`;
   for (const [k, b] of Object.entries(BOROUGHS))
     s += `<radialGradient id="fill-${k}" cx=".45" cy=".4" r=".8"><stop offset="0" stop-color="${lift(b.fill[0])}"/><stop offset="1" stop-color="${lift(b.fill[1])}"/></radialGradient>`;
+  if (STYLE.foil) {
+    // foil: dark, gold, a narrow highlight, gold, dark, repeated corner to corner
+    const foil = (id, cols) => `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="170" y2="118" spreadMethod="repeat">${cols.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+    s += foil('foil', [[0, '#a87a25'], [0.3, '#cfa23a'], [0.44, '#e9c86e'], [0.51, '#fbe7ae'], [0.58, '#e9c86e'], [0.74, '#c99a34'], [1, '#a87a25']])
+      + foil('foilLine', [[0, '#8f6a24'], [0.34, '#b98f33'], [0.51, '#e2c06a'], [0.68, '#b98f33'], [1, '#8f6a24']])
+      + foil('foilBright', [[0, '#d9b04c'], [0.51, '#fff0c2'], [1, '#d9b04c']]);
+  }
+  if (STYLE.society) for (const [k, b] of Object.entries(BOROUGHS))
+    s += `<radialGradient id="fill-${k}-hs" cx=".5" cy=".55" r=".72"><stop offset="0" stop-color="${tone(lift(b.fill[0]), SOCIETY.glow, 1)}"/><stop offset=".5" stop-color="${lift(b.fill[0])}"/><stop offset="1" stop-color="${lift(b.fill[1])}"/></radialGradient>`;
+  if (STYLE.nameplates) s += `<linearGradient id="namePlate" x1="0" y1="0" x2="1" y2=".55"><stop offset="0" stop-color="#b98b33"/><stop offset=".3" stop-color="#f3dc95"/><stop offset=".5" stop-color="#d6ab4b"/><stop offset=".75" stop-color="#c0933a"/><stop offset="1" stop-color="#e6c877"/></linearGradient>`;
+  s += waterDefs();
   // The Heat Track's metals and lacquer.
   const metal = (id, [lt, md, dk], x2 = 1, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${lt}"/><stop offset=".28" stop-color="${md}"/><stop offset=".52" stop-color="${dk}"/><stop offset=".78" stop-color="${md}"/><stop offset="1" stop-color="${lt}"/></linearGradient>`;
   s += metal('bezelGilt', GILT);
@@ -1089,7 +1250,7 @@ function defs(fontCss, mode) {
   s += `<filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="4.5"/></filter>`;
   const H = WARD_HATCH, shade = MODE === 'print' ? PRINT_LIFT.wardShade : H.shade;
   s += `<pattern id="precinctHatch" patternUnits="userSpaceOnUse" width="${PRECINCT_MARK.pitch}" height="${PRECINCT_MARK.pitch}" patternTransform="rotate(-45)"><path d="M0 0 V${PRECINCT_MARK.pitch}" stroke="${PRECINCT_MARK.blue}" stroke-opacity="${PRECINCT_MARK.hatch}" stroke-width="${PRECINCT_MARK.line}"/></pattern>`;
-  s += `<pattern id="wardHatch" patternUnits="userSpaceOnUse" width="${H.pitch}" height="${H.pitch}" patternTransform="rotate(45)"><rect width="${H.pitch}" height="${H.pitch}" fill="#000" fill-opacity="${shade}"/><path d="M0 0 V${H.pitch}" stroke="${C.goldLine}" stroke-opacity="${H.gold}" stroke-width="${H.line}"/></pattern>`;
+  s += `<pattern id="wardHatch" patternUnits="userSpaceOnUse" width="${H.pitch}" height="${H.pitch}" patternTransform="rotate(45)"><rect width="${H.pitch}" height="${H.pitch}" fill="#000" fill-opacity="${shade}"/><path d="M0 0 V${H.pitch}" stroke="${C.goldLine}" stroke-opacity="${STYLE.quiet ? 0.22 : H.gold}" stroke-width="${STYLE.quiet ? 0.8 : H.line}"/></pattern>`;
   s += `<filter id="blur2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter>`;
   // lift: the Stills and zone roundels cast a soft shadow, like pieces on the board
   s += `<filter id="lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx=".8" dy="1.5" stdDeviation="1.3" flood-color="#000" flood-opacity=".6"/></filter>`;
@@ -1289,10 +1450,10 @@ function allText() {
 // soft at preview scale, though not at 300dpi.
 const hide = (id, filter, content) => `<g id="${id}" filter="url(#${filter})"><rect width="1080" height="1080" fill="none"/>${content}</g>`;
 function buildSvg(fontCss, mode, placed) {
-  MODE = mode;
+  MODE = mode; PLACED = placed;
   const water = `<rect width="1080" height="1080" fill="url(#sea)"/>` + waterLining() + landShadow();
   const pierList = placePiers(), laneArt = rumRowArrow();
-  const land = OFFBOARD.map(k => `<path d="${poly(geo.regions[k])}" fill="${lift(C.offboard)}"/>`).join('')
+  const land = OFFBOARD.map(k => `<path d="${poly(geo.regions[k])}" fill="${lift(C.offboard)}"/>`).join('') + (STYLE.sunrise ? sunrise() : '')
     + districtFills() + borders() + piers(pierList) + bridges();
   const labels = DISTRICTS.map(d => placed[d.id].c.draw(placed[d.id].x, placed[d.id].y)).join('');
   const side = sidePanels(), b = mode === 'print' ? BLEED : 0, S = 1080 + 2 * b;
@@ -1426,6 +1587,14 @@ async function printPdf(browser, svg) {
     fs.writeFileSync(arg('report'), JSON.stringify(report, null, 1));
   }
   if (process.argv.includes('--rooms')) return browser.close(); // the placements alone, for trying a drafting change
+  if (PROOF) {
+    const svg = buildSvg(fontCss, arg('mode') || 'screen', placed), base = path.join(PROOF, STYLE_ARG.replace(/[^\w-]+/g, '_'));
+    fs.mkdirSync(PROOF, { recursive: true });
+    fs.writeFileSync(base + '.svg', svg);
+    await render(browser, [[base + '.jpg', +arg('scale') || 2, svg, 92, true]]);
+    console.log('wrote', base + '.svg and .jpg');
+    return browser.close();
+  }
   const print = buildSvg(fontCss, 'print', placed), screen = buildSvg(fontCss, 'screen', placed);
   fs.mkdirSync(DIR, { recursive: true });
   for (const [file, svg] of [[OUT.printSvg, print], [OUT.screenSvg, screen]]) {

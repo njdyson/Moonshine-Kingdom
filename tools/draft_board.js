@@ -11,7 +11,7 @@
 // - Straight lines at a few exact angles: level, upright, 45 degrees, and the East River's
 //   harbour reach. Manhattan's west coast is one straight line, parallel to the East River,
 //   so Manhattan is one width from north to south. The rivers are even channels: the
-//   Hudson 44 wide, the East River, Hell Gate and the Sound 49.
+//   Hudson 46 wide (44 until 2026-12-24), the East River, Hell Gate and the Sound 49.
 // - Square corners where it can be done (Nick: tight corners are dead space). A border
 //   meeting a slanted shore or border at a tight angle turns on a short foot (FOOT) to
 //   meet it square. The drafting reports any corner under 80 degrees.
@@ -163,47 +163,55 @@ function meet(a, b) {
 // balanced for room (see board-handoff.md): the smaller Districts, the crown rooms
 // first, get what the roomy ones can spare. Since the signs, they also keep the
 // signs' hangers short where a border can move without costing room.
+// Evened out on 2026-12-24 (a draft for Nick to approve: every District but Jamaica between 100 and
+// 108 cm², from 87 to 121): a value marked "was" moved in that pass. board-handoff.md has the whys.
 const SETTINGS = {
-  bronxCols: [665, 855], // Belmont | Fordham | Morris Park (Fordham | Morris Park was 862 until 2026-09-30, moved with hpCol; 685 and 871 until the evening-out of 2026-10-07)
-  bronxRow: 185, // Fordham and Morris Park / Throggs Neck, level to the east shore
-  huntsTop: 135, // Belmont and Fordham / Hunts Point, level; above bronxRow, it drops to it at Throggs Neck at 45 degrees
-  hellGate: 321.6, // the Hell Gate's Bronx bank: level, in one line with the Sound (it rose 3 degrees east to the Sound until 2026-09-30, a kink on Astoria's shore)
-  corner: [608, 180], // Sugar Hill / Belmont / East Harlem (the four-way corner, with Hunts Point, until 2026-11-12)
-  manhattanSplit: 490, // West Side | Sugar Hill, upright (2026-11-18)
-  sugarTop: 180, // (Manhattan in five, 2026-11-18: level, so Belmont takes East Harlem's old top) Sugar Hill's top squared off level here (0: its point, TIPB)
+  bronxCols: [653, 856], // was 665, 855; Belmont | Fordham | Morris Park (Fordham | Morris Park was 862 until 2026-09-30, moved with hpCol; 685 and 871 until the evening-out of 2026-10-07)
+  bronxRow: 194, // was 185; Fordham and Morris Park / Throggs Neck, level to the east shore
+  huntsTop: 153, // was 135; Belmont and Fordham / Hunts Point, level; above bronxRow, it drops to it at Throggs Neck at 45 degrees
+  hellGate: 334, // was 321.6; the Hell Gate's Bronx bank: level, in one line with the Sound (it rose 3 degrees east to the Sound until 2026-09-30, a kink on Astoria's shore)
+  corner: [596, 192], // was 608, 180; Sugar Hill / Belmont / East Harlem (the four-way corner, with Hunts Point, until 2026-11-12)
+  manhattanSplit: 471, // was 490; West Side | Sugar Hill, upright (2026-11-18)
+  sugarTop: 192, // was 180, and must equal corner's y, or Sugar Hill's top slopes; (Manhattan in five, 2026-11-18: level, so Belmont takes East Harlem's old top) Sugar Hill's top squared off level here (0: its point, TIPB)
   belmontWest: 20, // (Nick, 2026-11-18) Belmont's Hudson shore, upright this far west of Manhattan's tip
-  sugarCut: 29, // (Nick, 2026-11-18) Sugar Hill's north-east corner cut at 45 degrees, the triangle to Belmont
   belmontEH: -20, // Belmont / East Harlem, level east from the corner to Hunts Point's squared-off west side
-  manhattan: [340, 388, 540], // (298, 415, 540 until East Harlem went, 2026-11-18) level borders: Sugar Hill | West Side, the row across Manhattan, the Tenderloin | the Bowery (560 until 2026-10-07, across Five Points too)
-  astoriaCorona: 545, // (530 until 2026-11-12) Astoria / Corona, level once its foot has left the Queens / Brooklyn line
-  hpCol: 800, // Hunts Point / Throggs Neck, upright (816 until 2026-09-30: moved east so Hunts Point's name fits on one line)
-  queensCol: 850, // Astoria and Corona | Whitestone and Flushing, upright from the Hell Gate or the Sound (855 until 2026-11-12; 851 until 2026-10-07)
-  queensRows: [545, 660, 735], // level borders: Whitestone | Flushing | Richmond Hill | Jamaica (488, 650 and 793 until 2026-11-12, when Whitestone and Richmond Hill grew, and Jamaica 808 until the bay was squared off the same day; 670 and 807 until 2026-10-07)
-  wbTop: 593, // Williamsburg's top corner on the East River (x), where the Queens / Brooklyn line leaves it
-  queensSplit: 905, // Richmond Hill | Flushing, upright from Astoria's foot to Jamaica (Queens in five, 2026-11-18)
+  manhattan: [340, 392, 533], // was 340, 388, 540; (298, 415, 540 until East Harlem went, 2026-11-18) level borders: Sugar Hill | West Side, the row across Manhattan, the Tenderloin | the Bowery (560 until 2026-10-07, across Five Points too)
+  astoriaCorona: 538, // was 545, and must equal queensRows[0], or Astoria's bottom slopes; (530 until 2026-11-12) Astoria / Corona, level once its foot has left the Queens / Brooklyn line
+  hpCol: 804, // was 800; Hunts Point / Throggs Neck, upright (816 until 2026-09-30: moved east so Hunts Point's name fits on one line)
+  queensCol: 853, // was 850; Astoria and Corona | Whitestone and Flushing, upright from the Hell Gate or the Sound (855 until 2026-11-12; 851 until 2026-10-07)
+  queensRows: [538, 660, 736], // was 545, 660, 735; level borders: Whitestone | Flushing | Richmond Hill | Jamaica (488, 650 and 793 until 2026-11-12, when Whitestone and Richmond Hill grew, and Jamaica 808 until the bay was squared off the same day; 670 and 807 until 2026-10-07)
+  wbTop: 594, // was 593; Williamsburg's top corner on the East River (x), where the Queens / Brooklyn line leaves it
+  queensSplit: 902, // was 905; Richmond Hill | Flushing, upright from Astoria's foot to Jamaica (Queens in five, 2026-11-18)
   coronaBottom: 712, // Corona / Richmond Hill, level from the Queens / Brooklyn line (700 until 2026-10-07)
-  williamsburgSouth: 751, // Williamsburg's southern point, on Red Hook / Brownsville
-  redHookSouth: 796, // Red Hook's level south side
-  fpCol: 375, // Tenderloin / Five Points, upright (0: on the crook)
-  rhStub: 60, // Red Hook's shore runs upright this far above its south side: longer moves the Narrows east, widening Staten Island (10 until 2026-10-07)
-  coneyEast: 492, // Coney Island / Canarsie, upright (440 until 2026-09-30, when it moved east so Coney Island's name fits on one line; 458 until 2026-10-07, when it moved with the Narrows)
-  boweryBottom: 680, stapletonTop: 724, // the Kill van Kull between them, as wide as the Narrows (652 and 684 until 2026-10-25, when Staten Island went to two Districts and the Bowery took a point; 668 and 700 until 2026-10-07)
+  williamsburgSouth: 750, // was 751; Williamsburg's southern point, on Red Hook / Brownsville
+  redHookSouth: 795, // was 796; Red Hook's level south side
+  fpCol: 0, // was 375; Tenderloin / Five Points, upright (0: on the crook)
+  rhStub: 66, // was 60; Red Hook's shore runs upright this far above its south side: longer moves the Narrows east, widening Staten Island (10 until 2026-10-07)
+  coneyEast: 501, // was 492; Coney Island / Canarsie, upright (440 until 2026-09-30, when it moved east so Coney Island's name fits on one line; 458 until 2026-10-07, when it moved with the Narrows)
+  boweryBottom: 670, stapletonTop: 718, // was 680, 724; the Kill van Kull between them, as wide as the Narrows (652 and 684 until 2026-10-25, when Staten Island went to two Districts and the Bowery took a point; 668 and 700 until 2026-10-07)
   boweryTip: 150, // the Bowery's level foot: its west shore turns at 45 degrees down to it, so Manhattan ends in a blunt point (level the whole way across until 2026-10-25)
   // Staten Island (2026-10-25, two Districts): its west shore, upright; Stapleton | Tottenville, level;
   // the tip's level foot, which the south-east shore leaves at 45 degrees up to the Narrows
-  staten: { west: 44, border: 856, tip: 102 }, // three rows of 116 until 2026-10-25: Westerleigh | Stapleton | Tottenville at 800 and 916
-  bayTop: 830, // Jamaica Bay's top shore, level (Queens in five, 2026-11-18: raised into Brownsville)
+  staten: { west: 44, border: 855, tip: 102 }, // border was 856; three rows of 116 until 2026-10-25: Westerleigh | Stapleton | Tottenville at 800 and 916
+  bayTop: 827, // was 830; Jamaica Bay's top shore, level (Queens in five, 2026-11-18: raised into Brownsville)
   canarsieEast: 668, // Canarsie's bay shore, upright (Nick's sketch, 2026-11-18)
   rockawaysTip: 722, // the Rockaways' west tip (700 until 2026-11-18)
   bayEast: 95, // (90 until 2026-11-18) // Jamaica Bay's east side, moved east (Jamaica gives it the ground)
-  boweryWest: 96, // the Bowery's west shore, upright (57 until 2026-10-07, a Hudson's width in from the frame: Nick cut Manhattan's south-west corner off)
+  boweryWest: 99, // was 96; the Bowery's west shore, upright (57 until 2026-10-07, a Hudson's width in from the frame: Nick cut Manhattan's south-west corner off)
   rockaways: true, // Jamaica's strip of shore under Jamaica Bay (Nick, 2026-10-07: a feature, not usable space; it keeps the bay a bay)
+  hudson: 46, // was 44; the Hudson's width, New Jersey to Manhattan
+  eastRiver: 1023, // was 1022; the East River's Manhattan bank: x + y along its 45-degree reach
+  harbour: [287, 800], // was 287, 788; a point on Red Hook's shore along the harbour reach
+  boweryBank: 602, // the East River's level turn: its Bowery bank
+  bkCol: 611, // was 600; Red Hook / Brownsville and Canarsie / Brownsville, upright (595.5 until 2026-09-30: moved east so Canarsie's sign fits on one line)
+  bronxEast: 1030, // the Bronx's east shore, upright
+  siFoot: 1032, // Staten Island's level foot
+  rockawayTop: 1000, // the Rockaways' bay shore, before the south shore's lift
   southShore: 1000, // the south shore of Brooklyn and Queens, level: Coney Island, Canarsie and Jamaica (1020 until 2026-10-07)
 };
 
 const RIVER = 49; // the East River's width, Hell Gate and the Sound included
 const EAST_EDGE = 1080; // Queens runs to the board's edge, under the frame
-const BRONX_EAST = 1030; // the Bronx's east shore, upright
 const FOOT = 24; // a border's foot: its last stretch turned to meet a slanted shore or border square
 const NARROWS_GAP = 44; // the Narrows, Staten Island to Brooklyn (32 until 2026-10-25)
 const CUT = 37; // the harbour's 45-degree corners: Staten Island's and Coney Island's on the Narrows
@@ -212,22 +220,20 @@ const BORO_GAP = 18; // a Borough's name, its capitals' middle, this far off its
 // Queensboro up the East River onto East Harlem's shore, which ends at Manhattan's row, a little
 // south of its middle so the bridge's name stays clear of the Hell Gate's bend (since 2026-10-07), and the Brooklyn up the harbour reach, mid-way along the stretch of
 // the Bowery's shore that faces Red Hook's (since 2026-10-07, when the Bowery's foot rose)
-const BRIDGE_SHIFT = { 'Hell Gate Bridge': [30, 0], 'Queensboro Bridge': [75, -75], 'Brooklyn Bridge': [16, -23] };
+const BRIDGE_SHIFT = { 'Hell Gate Bridge': [30, 0], 'Queensboro Bridge': [66, -66], 'Brooklyn Bridge': [16, -23] };
 const MIN_BORDER = 45; // a border that has shrunk still runs this far (25 mm), so it reads as a connection
 const GONE = ['north', 'east']; // Westchester and Nassau: the Districts meet the frame instead
 const FRAME_IN = 13; // the frame's hairline, as build_board.js draws it
-const BK_COL = 600; // Red Hook / Brownsville and Canarsie / Brownsville, upright (595.5 until 2026-09-30: moved east so Canarsie's sign fits on one line)
-const BOWERY_BANK = 602, RED_HOOK_BANK = BOWERY_BANK + RIVER; // the East River's level turn
-const HUDSON = 44; // the Hudson's width
 const HARBOUR = [-314, 440]; // the harbour reach's direction, Red Hook to the Narrows (the Hudson ran parallel to it until 2026-10-07)
 const HEAT_CORNER = [413.9, 120.27]; // the Heat corner's outer corner, as build_board.js draws it (HEAT.edge)
 
 function draft(S) {
-  const ER_MN = line([694, 328], [-1, 1]); // East River, Manhattan bank, 45 degrees
+  const BRONX_EAST = S.bronxEast, BK_COL = S.bkCol, HUDSON = S.hudson, BOWERY_BANK = S.boweryBank, RED_HOOK_BANK = BOWERY_BANK + RIVER;
+  const ER_MN = line([694, S.eastRiver - 694], [-1, 1]); // East River, Manhattan bank, 45 degrees
   const ER_QN = shift(ER_MN, -RIVER);
   const NJ = line(HEAT_CORNER, [-1, 1]); // New Jersey's shore, at 45 degrees from the Heat corner's corner
   const MN_WEST = shift(NJ, -HUDSON); // Manhattan's west coast, one line across the Hudson, parallel to the East River
-  const ER_RH = line([287, 788], HARBOUR); // the harbour reach
+  const ER_RH = line(S.harbour, HARBOUR); // the harbour reach
   const ER_BW = shift(ER_RH, RIVER);
   const HG_BX = line([694, S.hellGate], [1, 0]); // Hell Gate, level, and the Sound runs on from it
   const HG_QN = shift(HG_BX, RIVER);
@@ -239,7 +245,7 @@ function draft(S) {
   const NARROWS = [RH_STUB[0] - NARROWS_GAP, RH_STUB[0]]; // Staten Island's east shore, Brooklyn's
   // Staten Island: west and east shores, Stapleton | Tottenville, the tip's foot and where its
   // south-east shore meets the Narrows
-  const SI_W = S.staten.west, SI_E = NARROWS[0], SI_B = S.staten.border, SI_FOOT = 1032, SI_TIP = SI_W + S.staten.tip;
+  const SI_W = S.staten.west, SI_E = NARROWS[0], SI_B = S.staten.border, SI_FOOT = S.siFoot, SI_TIP = SI_W + S.staten.tip;
   const SI_SE = [SI_E, SI_FOOT - (SI_E - SI_TIP)], TIP_CUT = Math.min(CUT, S.staten.tip / 2), SI_GAP = 15;
   if (SI_SE[1] < SI_B + FOOT) throw new Error('Staten Island\'s south-east shore reaches the Narrows above Stapleton | Tottenville');
   const [m1, m2, m3] = S.manhattan, [b1, b2] = S.bronxCols, W = 0;
@@ -299,10 +305,14 @@ function draft(S) {
   // level across Belmont and Fordham and drops to the Bronx's row at 45 degrees just short of
   // Throggs Neck.
   const BE = [CORNER[0] + S.belmontEH, CORNER[1]]; // Belmont / East Harlem / Hunts Point: Belmont / East Harlem runs level to it
-  const SC = S.sugarCut || 0, SCJ = [BE[0] - SC, BE[1]], SCK = [BE[0], BE[1] + SC]; // Sugar Hill's cut corner
   const BWX = TIPB[0] - (S.belmontWest || 0), BW_C = S.belmontWest ? atX(MN_WEST, BWX) : TIPB; // Belmont's shore upright, and where it meets the coast
   const BH = [BE[0], S.huntsTop]; // Belmont / Hunts Point, upright from BE to Hunts Point's top
-  const EH_SHORE = meet(HG_BX, ER_MN), KNEE = atX(line(CORNER, [1, 1]), EH_SHORE[0]);
+  // Sugar Hill's cut corner (Nick, 2026-11-18): its north-east side is one 45-degree line from its level top
+  // to the crook where the Hell Gate meets the East River, so the crook sets the cut (a setting, sugarCut,
+  // 29, until 2026-12-24)
+  if (S.sugarTop !== S.corner[1] || S.astoriaCorona !== S.queensRows[0]) throw new Error('sugarTop must equal corner\'s y, and astoriaCorona queensRows[0]: those borders are level');
+  const EH_SHORE = meet(HG_BX, ER_MN), SC = EH_SHORE[1] - BE[1] - (EH_SHORE[0] - BE[0]), SCJ = [BE[0] - SC, BE[1]], SCK = [BE[0], BE[1] + SC];
+  const KNEE = atX(line(CORNER, [1, 1]), EH_SHORE[0]);
   // Hunts Point squared off (Nick, 2026-11-12): its west side one upright at BE's column, then 45 degrees down
   // onto the corner where the Hell Gate meets the East River, square to the river; Belmont takes the corner
   // above BE, East Harlem the rest (a level run to the Hell Gate needed a foot, which read as a hook)
@@ -417,7 +427,7 @@ function draft(S) {
     'water|whitestone': [AW, ...(qc < QN_TURN[0] ? [QN_TURN] : []), QN_NORTH],
     'water|red_hook': [WB_J, atY(ER_QN, RED_HOOK_BANK), atY(ER_RH, RED_HOOK_BANK), RH_STUB, [RH_STUB[0], S.redHookSouth]],
     // Jamaica: the bay's east side as an octagon, then a level spit and shore
-    'water|jamaica': S.rockaways ? [BAY_NE, BAY_E, [856 + B, 945 - LIFT], [801 + B, 1000 - LIFT], [S.rockawaysTip, 1000 - LIFT], [S.rockawaysTip, 1012 - LIFT], [S.rockawaysTip + 8, SOUTH_SHORE], [EAST_EDGE, SOUTH_SHORE]]
+    'water|jamaica': S.rockaways ? [BAY_NE, BAY_E, [856 + B, S.rockawayTop - 55 - LIFT], [801 + B, S.rockawayTop - LIFT], [S.rockawaysTip, S.rockawayTop - LIFT], [S.rockawaysTip, S.rockawayTop + 12 - LIFT], [S.rockawaysTip + 8, SOUTH_SHORE], [EAST_EDGE, SOUTH_SHORE]]
       : [BAY_NE, BAY_E, [856 + B, SOUTH_SHORE], [EAST_EDGE, SOUTH_SHORE]],
     // Staten Island tapers to the south-west, roughly as it does: Stapleton's two north corners cut
     // like the harbour's; Tottenville's south-east shore runs at 45 degrees from the Narrows to the
@@ -442,7 +452,7 @@ function draft(S) {
       BK: [(NARROWS[1] + CUT + BK_COL + (S.rockaways ? 26.5 : 0)) / 2, SOUTH_SHORE + BORO_GAP, 0],
       QN: [((S.rockaways ? S.rockawaysTip + 8 : 856 + B) + 1080 - FRAME_IN) / 2, SOUTH_SHORE + BORO_GAP, 0],
     },
-    water: [['EAST RIVER', 403, (BOWERY_BANK + RED_HOOK_BANK) / 2, 0], ['JAMAICA BAY', r1((Math.max(S.canarsieEast, SB_BAY[0]) + 856 + B) / 2), r1((BAY_TOP + 1000 - LIFT) / 2), 0]],
+    water: [['EAST RIVER', 403, (BOWERY_BANK + RED_HOOK_BANK) / 2, 0], ['JAMAICA BAY', r1((Math.max(S.canarsieEast, SB_BAY[0]) + 856 + B) / 2), r1((BAY_TOP + S.rockawayTop - LIFT) / 2), 0]],
   };
   return { MOVE, REPLACE, labels };
 }
